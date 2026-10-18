@@ -214,6 +214,168 @@
     });
   }
 
+  /* ---------------- Post action menus: Share & "Use with AI" ----------------
+     Two menus on the post page (and only there), each a native <details>
+     disclosure: the summary opens it with or without JavaScript, so every
+     destination inside stays reachable when JS is off. This block adds only
+     what the disclosure cannot know about — one open menu at a time, closing
+     on an outside click or Escape, "copy link", the native share sheet, and
+     the trip to an AI service. Each AI row carries its own URL, Android
+     package and copy-first flag in the markup, so the services are configured
+     in the template rather than in here. */
+  function closeActionMenus(except) {
+    document.querySelectorAll("details.post-action-menu").forEach(function (root) {
+      if (root === except) return;
+      root.open = false;
+    });
+  }
+
+  /* The native sheet is only worth offering where the browser has one; the
+     entry is rendered hidden so a JS-off reader never sees a dead button. */
+  document.querySelectorAll("[data-share-native]").forEach(function (btn) {
+    if (navigator.share) btn.hidden = false;
+  });
+
+  document.addEventListener("click", function (e) {
+    const trigger = e.target.closest(".action-trigger");
+    if (trigger) {
+      // This one flips natively (the summary's own default action); everything
+      // else open has to be shut before it happens.
+      closeActionMenus(trigger.closest("details.post-action-menu"));
+      return;
+    }
+
+    const copyBtn = e.target.closest("[data-share-copy]");
+    if (copyBtn) {
+      const root = copyBtn.closest(".post-action-menu");
+      const url = root && root.dataset.shareUrl;
+      closeActionMenus(null);
+      if (url) copyText(url).then(() => toast(t("link_copied")));
+      return;
+    }
+
+    const nativeBtn = e.target.closest("[data-share-native]");
+    if (nativeBtn) {
+      const root = nativeBtn.closest(".post-action-menu");
+      closeActionMenus(null);
+      if (root && navigator.share) {
+        navigator
+          .share({ title: root.dataset.shareTitle, url: root.dataset.shareUrl })
+          .catch(() => {});
+      }
+      return;
+    }
+
+    const aiLink = e.target.closest("[data-ai-service]");
+    if (aiLink) {
+      e.preventDefault();
+      openInAI(aiLink);
+      return;
+    }
+
+    if (e.target.closest(".action-menu-item")) {
+      // A plain share target (WhatsApp, X, Telegram, mail) opening its own
+      // tab: the menu should not stay stretched across the page behind it.
+      closeActionMenus(null);
+      return;
+    }
+
+    if (!e.target.closest(".post-action-menu")) closeActionMenus(null);
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") closeActionMenus(null);
+  });
+
+  /* The prompt as the reader sees it on this page — the prompt box first, then
+     the description, then the title: the same fallback order the links are
+     rendered with in the template, so server and client agree on what travels. */
+  function pagePrompt() {
+    const text = (selector) => {
+      const el = document.querySelector(selector);
+      return (el && el.textContent.trim()) || "";
+    };
+    return text(".prompt-box pre") || text(".detail-desc") || text(".detail-title");
+  }
+
+  /* Past this many characters the prompt no longer fits comfortably in a URL,
+     so the URL gets a truncated copy and the *whole* prompt goes to the
+     clipboard with a toast — nothing is ever silently cut. */
+  const AI_PROMPT_MAX = 1200;
+
+  function openInAI(link) {
+    const prompt = pagePrompt();
+    const label = link.lastElementChild;
+    const name = (label && label.textContent.trim()) || "AI";
+    let url = link.href;
+
+    try {
+      const target = new URL(url);
+      if (target.searchParams.has("q")) {
+        const truncated = prompt.length > AI_PROMPT_MAX;
+        target.searchParams.set("q", truncated ? prompt.slice(0, AI_PROMPT_MAX) : prompt);
+        url = target.toString();
+        if (truncated) {
+          copyText(prompt).catch(() => {});
+          toast(t("prompt_copied_paste", { service: name }));
+        }
+      }
+    } catch (err) {
+      /* A URL the parser rejects still opens — just exactly as rendered. */
+    }
+
+    /* Gemini and DeepSeek have no documented prefill URL: the prompt is
+       copied instead, and the toast says where to paste it. */
+    if (link.hasAttribute("data-ai-copy")) {
+      copyText(prompt).catch(() => {});
+      toast(t("prompt_copied_paste", { service: name }));
+    }
+
+    closeActionMenus(null);
+    goToAI(url, link.dataset.androidPackage);
+  }
+
+  /* Open the service. On Android, the services with a verified app link name
+     their package in an ``intent:`` URL so an installed app opens directly,
+     with the https URL as the browser-side fallback; if the hand-off never
+     happens the page is still visible when the timer fires and the plain URL
+     is loaded instead. Everywhere else the plain https URL does the work —
+     iOS Universal Links open the installed app from it, and a desktop opens a
+     new tab so the post stays put. */
+  function goToAI(url, packageName) {
+    const touch = window.matchMedia("(pointer: coarse)").matches;
+    const android = /Android/i.test(navigator.userAgent) && !/Firefox/i.test(navigator.userAgent);
+
+    if (packageName && android) {
+      let leftPage = false;
+      const markHidden = () => {
+        if (document.visibilityState === "hidden") leftPage = true;
+      };
+      const markLeft = () => {
+        leftPage = true;
+      };
+      document.addEventListener("visibilitychange", markHidden);
+      window.addEventListener("pagehide", markLeft);
+      window.location.href =
+        "intent://" +
+        url.replace(/^https:\/\//, "") +
+        "#Intent;scheme=https;package=" +
+        packageName +
+        ";S.browser_fallback_url=" +
+        encodeURIComponent(url) +
+        ";end";
+      setTimeout(() => {
+        document.removeEventListener("visibilitychange", markHidden);
+        window.removeEventListener("pagehide", markLeft);
+        if (!leftPage) window.location.href = url;
+      }, 1500);
+      return;
+    }
+
+    if (touch || !window.open) window.location.href = url;
+    else window.open(url, "_blank", "noopener");
+  }
+
   /* ---------------- View tracking on post detail ---------------- */
   const detail = document.querySelector(".post-detail");
   if (detail) {

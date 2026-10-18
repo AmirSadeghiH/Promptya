@@ -99,6 +99,8 @@
 
   /* ---- Motion ---------------------------------------------------------- */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Slight overshoot, used only for the dock's morph and the plus → × turn. */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --dur-1: 0.12s;
   --dur-2: 0.18s;
   --dur-3: 0.26s;
@@ -108,7 +110,10 @@
   --topbar-h: 64px;
   --sidebar-w: 236px;
   --main-max: 1200px;
-  --bottom-nav-h: 58px;
+  /* Height of the floating dock bar. The dock sits this far above the bottom
+     safe area, so every consumer of this token also reserves the gap. */
+  --bottom-nav-h: 66px;
+  --dock-gap: 0.85rem;
 
   /* ---- Depth ----------------------------------------------------------- */
   --z-sticky: 90;
@@ -158,7 +163,24 @@
   --shadow-accent: 0 4px 24px rgba(124, 92, 255, 0.28);
 
   --topbar-bg: rgba(10, 10, 15, 0.82);
-  --bottom-nav-bg: rgba(10, 10, 15, 0.9);
+  /* Floating dock (mobile/tablet). The blue is a deliberate local accent: the
+     reference action is unmistakably blue, and it is the only place in the UI
+     where a saturated fill means "create". */
+  --dock-bg: rgba(19, 19, 27, 0.78);
+  --dock-border: rgba(255, 255, 255, 0.1);
+  --dock-icon: #a2a2b6;
+  --dock-icon-hover: #ffffff;
+  --dock-active: #8ba5ff;
+  --dock-active-soft: rgba(96, 126, 255, 0.18);
+  --dock-blue: #2f5bff;
+  --dock-blue-2: #1a39e6;
+  --dock-blue-soft: rgba(47, 91, 255, 0.16);
+  --dock-glow: rgba(47, 91, 255, 0.45);
+  --dock-shadow: 0 18px 44px rgba(0, 0, 0, 0.48), 0 2px 8px rgba(0, 0, 0, 0.35);
+  --dock-menu-shadow: 0 30px 70px rgba(12, 26, 130, 0.45),
+    0 4px 14px rgba(0, 0, 0, 0.22);
+  --dock-backdrop: rgba(6, 6, 12, 0.34);
+  --dock-tip-bg: #1c1c27;
   --scrim: rgba(6, 6, 12, 0.6);
   --subtle-fill: rgba(255, 255, 255, 0.03);
   --code-text: #d9d9e3;
@@ -211,7 +233,22 @@
   --shadow-accent: 0 4px 24px rgba(91, 61, 245, 0.22);
 
   --topbar-bg: rgba(246, 246, 249, 0.85);
-  --bottom-nav-bg: rgba(246, 246, 249, 0.92);
+  --dock-bg: rgba(255, 255, 255, 0.84);
+  --dock-border: rgba(18, 18, 32, 0.08);
+  --dock-icon: #63637a;
+  --dock-icon-hover: #17171f;
+  --dock-active: #1f45e8;
+  --dock-active-soft: rgba(31, 69, 232, 0.1);
+  --dock-blue: #2452f2;
+  --dock-blue-2: #1a3ed6;
+  --dock-blue-soft: rgba(31, 69, 232, 0.12);
+  --dock-glow: rgba(31, 69, 232, 0.3);
+  --dock-shadow: 0 16px 40px rgba(24, 26, 64, 0.16),
+    0 2px 6px rgba(24, 26, 64, 0.08);
+  --dock-menu-shadow: 0 26px 60px rgba(20, 38, 150, 0.32),
+    0 4px 14px rgba(20, 38, 150, 0.16);
+  --dock-backdrop: rgba(20, 20, 34, 0.2);
+  --dock-tip-bg: #ffffff;
   --scrim: rgba(20, 20, 34, 0.42);
   --subtle-fill: rgba(18, 18, 32, 0.04);
   --code-text: #2c2c3e;
@@ -1261,67 +1298,464 @@ body.nav-open {
 
 
 /* ==========================================================================
-   12  Bottom navigation (mobile)
+   12  Floating dock (mobile / tablet)
+   --------------------------------------------------------------------------
+   The reference navbar, rebuilt on the app's own tokens: a floating glass pill
+   with five icon slots and a raised blue action in the middle. Tapping the
+   action morphs a blue sheet out of the button; choosing a format opens the
+   composer with its Type field already set.
+
+   Only shown ≤1024px, where the desktop sidebar is hidden. The menu is a
+   popover, not a modal: the page stays visible, Escape and an outside tap close
+   it, and focus stays inside it while it is open.
    ========================================================================== */
 
-.bottom-nav {
+.dock {
   display: none;
+}
+
+/* ---- The bar ---------------------------------------------------------- */
+
+.dock-bar {
   position: fixed;
-  inset-inline: 0;
-  bottom: 0;
   z-index: var(--z-bottomnav);
-  height: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom));
-  padding: 0 0.35rem env(safe-area-inset-bottom);
-  background: var(--bottom-nav-bg);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border-top: 1px solid var(--border);
-  justify-content: space-around;
+  left: 50%;
+  bottom: calc(var(--dock-gap) + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   align-items: center;
+  justify-items: center;
+  width: min(500px, calc(100vw - 1.7rem));
+  height: var(--bottom-nav-h);
+  padding: 0 0.4rem;
+  border: 1px solid var(--dock-border);
+  border-radius: 999px;
+  background: var(--dock-bg);
+  box-shadow: var(--dock-shadow);
+  backdrop-filter: blur(22px) saturate(1.55);
+  -webkit-backdrop-filter: blur(22px) saturate(1.55);
+  transition: box-shadow var(--dur-3) var(--ease);
 }
 
-.bottom-link {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  /* 44px is the comfortable minimum touch target; the row is 56px tall. */
-  min-width: 56px;
-  min-height: 46px;
-  padding: 0.3rem 0.5rem;
-  border-radius: var(--radius-md);
-  font-size: var(--fs-2xs);
-  font-weight: 500;
-  color: var(--text-secondary);
-  transition: color var(--dur-2) var(--ease), background var(--dur-2) var(--ease);
-}
-.bottom-link .icon {
-  width: 22px;
-  height: 22px;
-}
-.bottom-link.active {
-  color: var(--accent-text);
+.dock.is-open .dock-bar {
+  box-shadow: var(--dock-shadow), 0 0 0 1px var(--dock-blue-soft);
 }
 
-.bottom-create {
+.dock-item {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--accent-contrast);
-  box-shadow: var(--shadow-accent);
-  margin-top: -18px;
-  transition: transform var(--dur-2) var(--ease), background var(--dur-2) var(--ease);
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dock-icon);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--dur-2) var(--ease), opacity var(--dur-3) var(--ease);
 }
-.bottom-create .icon {
+
+/* The tinted capsule behind the icon is what carries the active state; the dot
+   below it is the reference's quiet second signal. */
+.dock-glyph {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 36px;
+  border-radius: 14px;
+  transition: background var(--dur-3) var(--ease), transform var(--dur-3) var(--ease);
+}
+.dock-glyph svg {
   width: 24px;
   height: 24px;
 }
-.bottom-create:active {
+.dock-item[aria-current="page"] .dock-glyph {
+  background: var(--dock-active-soft);
+}
+.dock-item.active,
+.dock-item[aria-current="page"] {
+  color: var(--dock-active);
+}
+.dock-glyph::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0;
+  transform: translateX(-50%) scale(0.3);
+  transition: opacity var(--dur-2) var(--ease), transform var(--dur-3) var(--ease);
+}
+.dock-item.active .dock-glyph::after,
+.dock-item[aria-current="page"] .dock-glyph::after {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+}
+.dock-item:active .dock-glyph {
+  transform: scale(0.88);
+}
+.dock-item:focus-visible {
+  outline: none;
+}
+.dock-item:focus-visible .dock-glyph {
+  box-shadow: 0 0 0 2px var(--dock-active);
+}
+
+/* Label bubble: recognition without putting a label under every icon. Only on
+   devices that can actually hover — a phone never sees a dangling tooltip. */
+.dock-tip {
+  position: absolute;
+  bottom: calc(100% - 2px);
+  left: 50%;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--dock-tip-bg);
+  color: var(--text);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  box-shadow: var(--shadow-2);
+  opacity: 0;
+  transform: translate(-50%, 4px) scale(0.9);
+  pointer-events: none;
+  transition: opacity var(--dur-2) var(--ease), transform var(--dur-3) var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .dock-item:hover {
+    color: var(--dock-icon-hover);
+  }
+  .dock-item:hover .dock-glyph {
+    transform: translateY(-2px);
+  }
+  .dock-item:hover .dock-tip,
+  .dock-item:focus-visible .dock-tip {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+/* ---- The blue action -------------------------------------------------- */
+
+.dock-create {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  margin-top: -25px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: linear-gradient(145deg, var(--dock-blue) 8%, var(--dock-blue-2) 96%);
+  color: #fff;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 12px 26px var(--dock-glow), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: transform 0.42s var(--ease-spring), box-shadow var(--dur-3) var(--ease);
+}
+.dock-create-icon {
+  width: 26px;
+  height: 26px;
+  transition: transform 0.48s var(--ease-spring);
+}
+/* Plus becomes × with one rotation — the same affordance as the panel's close
+   button, so the two controls read as one thing. */
+.dock-create[aria-expanded="true"] .dock-create-icon {
+  transform: rotate(135deg);
+}
+.dock-create[aria-expanded="true"] {
+  box-shadow: 0 16px 34px var(--dock-glow), 0 0 0 7px var(--dock-blue-soft),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.dock-create-halo {
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--dock-glow), transparent 68%);
+  opacity: 0.65;
+  pointer-events: none;
+  z-index: -1;
+  transition: opacity var(--dur-3) var(--ease), transform var(--dur-4) var(--ease);
+}
+.dock-create:hover {
+  transform: translateY(-2px);
+}
+.dock-create:hover .dock-create-halo {
+  opacity: 1;
+  transform: scale(1.08);
+}
+.dock-create:active {
   transform: scale(0.94);
+}
+.dock-create:focus-visible {
+  outline: 2px solid var(--dock-active);
+  outline-offset: 4px;
+}
+
+/* While the sheet is open the rest of the bar recedes — focus follows intent. */
+.dock.is-open .dock-item {
+  opacity: 0.34;
+}
+.dock.is-open .dock-item:hover {
+  opacity: 0.7;
+}
+
+/* ---- The morphing sheet ----------------------------------------------- */
+
+.dock-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-bottomnav) - 1);
+  background: var(--dock-backdrop);
+  opacity: 0;
+  transition: opacity var(--dur-3) var(--ease);
+}
+.dock-backdrop[hidden] {
+  display: none;
+}
+.dock-backdrop.is-visible {
+  opacity: 1;
+}
+
+.dock-menu {
+  position: fixed;
+  z-index: calc(var(--z-bottomnav) + 1);
+  left: 50%;
+  bottom: calc(var(--dock-gap) + env(safe-area-inset-bottom) + var(--bottom-nav-h) + 0.85rem);
+  width: min(336px, calc(100vw - 2rem));
+  max-height: calc(100vh - var(--topbar-h) - var(--bottom-nav-h) - 5.5rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 1.15rem 0.85rem 0.8rem;
+  border-radius: 30px;
+  background: linear-gradient(158deg, #3a63ff 0%, #2a4cf7 42%, #1a39e2 100%);
+  color: #fff;
+  box-shadow: var(--dock-menu-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.26);
+  /* The closed state is a tiny circle sitting on the action; opening scales it
+     up from that point while the radius settles from pill to card. */
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(22px) scale(0.24);
+  transform-origin: 50% 100%;
+  transition: transform 0.46s var(--ease-spring), opacity 0.22s var(--ease),
+    visibility 0s linear 0.46s;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+}
+.dock-menu::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(120% 72% at 14% 0%, rgba(255, 255, 255, 0.18), transparent 62%);
+  pointer-events: none;
+}
+.dock.is-open .dock-menu {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateX(-50%) translateY(0) scale(1);
+  transition: transform 0.55s var(--ease-spring), opacity 0.18s var(--ease),
+    visibility 0s;
+}
+
+.dock-menu-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.4rem;
+  padding: 0 0.7rem;
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.7);
+}
+html[lang="fa"] .dock-menu-title {
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: var(--fs-xs);
+}
+.dock-menu-spark {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.16);
+}
+
+.dock-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.5rem;
+  border-radius: 18px;
+  color: #fff;
+  text-decoration: none;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: background var(--dur-2) var(--ease), opacity var(--dur-3) var(--ease),
+    transform var(--dur-3) var(--ease);
+}
+.dock.is-open .dock-option {
+  opacity: 1;
+  transform: translateY(0);
+}
+.dock.is-open .dock-option:nth-of-type(1) { transition-delay: 0.1s; }
+.dock.is-open .dock-option:nth-of-type(2) { transition-delay: 0.145s; }
+.dock.is-open .dock-option:nth-of-type(3) { transition-delay: 0.19s; }
+.dock.is-open .dock-option:nth-of-type(4) { transition-delay: 0.235s; }
+
+.dock-option-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.13);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  color: #fff;
+  transition: background var(--dur-2) var(--ease), transform 0.42s var(--ease-spring),
+    box-shadow var(--dur-2) var(--ease);
+}
+.dock-option-icon svg {
+  width: 23px;
+  height: 23px;
+}
+.dock-option-label {
+  flex: 1;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+html[lang="fa"] .dock-option-label {
+  letter-spacing: 0;
+  font-size: var(--fs-md);
+  line-height: 1.7;
+}
+.dock-option:hover .dock-option-icon,
+.dock-option:focus-visible .dock-option-icon {
+  background: rgba(255, 255, 255, 0.24);
+  transform: rotate(-5deg) scale(1.07);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3),
+    0 8px 18px rgba(10, 22, 120, 0.22);
+}
+.dock-option:hover,
+.dock-option:focus-visible {
+  background: rgba(255, 255, 255, 0.11);
+}
+.dock-option:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.75);
+  outline-offset: -2px;
+}
+.dock-option:active {
+  transform: scale(0.985);
+}
+
+.dock-menu-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: 0.25rem;
+  padding: 0.35rem 0.2rem 0.05rem;
+}
+.dock-close {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  border-radius: 13px;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease),
+    transform var(--dur-2) var(--ease);
+}
+.dock-close svg {
+  width: 18px;
+  height: 18px;
+}
+.dock-close:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: #fff;
+}
+.dock-close:active {
+  transform: scale(0.92);
+}
+.dock-close:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.dock-menu-hint {
+  padding-inline-end: 0.35rem;
+  font-size: var(--fs-2xs);
+  color: rgba(255, 255, 255, 0.55);
+}
+.dock-menu-hint kbd {
+  padding: 2px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  font-family: var(--font);
+  font-size: 10px;
+  letter-spacing: 0.05em;
+}
+
+/* Unread notifications still announce themselves, now on the More button that
+   leads to the drawer where the notification list lives. */
+.dock-more .dock-badge {
+  position: absolute;
+  top: 14px;
+  inset-inline-end: calc(50% - 15px);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--like);
+  box-shadow: 0 0 0 2px var(--bg-elevated);
+  opacity: 0;
+  transform: scale(0);
+  transition: opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease);
+}
+.dock-more.show-badge .dock-badge {
+  opacity: 1;
+  transform: scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock-bar,
+  .dock-menu,
+  .dock-option,
+  .dock-glyph,
+  .dock-create,
+  .dock-create-icon,
+  .dock-create-halo,
+  .dock-option-icon {
+    transition-duration: 0.01ms !important;
+  }
+  .dock.is-open .dock-option {
+    transition-delay: 0s !important;
+  }
 }
 
 
@@ -1810,6 +2244,133 @@ body.nav-open {
 }
 .btn-copy-cta {
   margin-top: 0.4rem;
+}
+
+/* --- Post action menus: Share and "Use with AI" --------------------------
+   One popover pattern used twice on the post page. The trigger is a plain
+   .stat-btn so it inherits the existing hover and touch-target behaviour; the
+   menu is a [hidden] container anchored to the trigger with logical
+   properties, so it flips sides with the document in RTL. Every destination
+   inside is a real server-rendered link — these styles only dress the menu.
+   ========================================================================== */
+.post-action-menu {
+  position: relative;
+  display: inline-flex;
+}
+/* The menus are native <details> disclosures: with JS off, the summary still
+   opens a list of real links. Only the marker needs silencing. */
+.post-action-menu > summary.action-trigger {
+  cursor: pointer;
+  list-style: none;
+}
+.post-action-menu > summary.action-trigger::-webkit-details-marker {
+  display: none;
+}
+details.post-action-menu[open] > .action-trigger {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.action-menu {
+  position: absolute;
+  top: calc(100% + 0.45rem);
+  inset-inline-start: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 232px;
+  max-width: min(280px, calc(100vw - 2rem));
+  padding: 0.3rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 16px 40px -16px rgba(0, 0, 0, 0.45);
+}
+.action-menu[hidden],
+.action-menu-item[hidden] {
+  display: none;
+}
+.action-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.45rem 0.6rem;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  text-align: start;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--dur-2) var(--ease), color var(--dur-2) var(--ease);
+}
+.action-menu-item:hover,
+.action-menu-item:focus-visible {
+  background: var(--bg-hover);
+}
+.action-menu-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  color: var(--text-secondary);
+}
+.action-menu-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.share-icon-whatsapp {
+  color: #25d366;
+}
+.share-icon-telegram {
+  color: #2aabee;
+}
+
+/* The AI services keep their brand colours so the list reads as the real
+   apps, not as generic rows. The monochrome marks (Grok's slash, the X logo)
+   follow the theme's own text colour. The default theme is dark, so the
+   lighter brand shades are the base and the light theme gets deeper ones. */
+.ai-icon--chatgpt {
+  color: #12a678;
+}
+.ai-icon--claude {
+  color: #d97757;
+}
+.ai-icon--gemini {
+  color: #4285f4;
+}
+.ai-icon--deepseek {
+  color: #4d6bfe;
+}
+.ai-icon--grok {
+  color: var(--text);
+}
+.ai-icon--perplexity {
+  color: #2fb3a6;
+}
+:root[data-theme="light"] .ai-icon--chatgpt {
+  color: #0d8f68;
+}
+:root[data-theme="light"] .ai-icon--claude {
+  color: #c96442;
+}
+:root[data-theme="light"] .ai-icon--gemini {
+  color: #1a73e8;
+}
+:root[data-theme="light"] .ai-icon--deepseek {
+  color: #3b5bdb;
+}
+:root[data-theme="light"] .ai-icon--perplexity {
+  color: #1f7f86;
+}
+
+@media (pointer: coarse) {
+  .action-menu-item {
+    min-height: 44px;
+  }
 }
 
 .comments {
@@ -3895,7 +4456,7 @@ html[dir="rtl"] .pl-knob {
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(var(--bottom-nav-h) + 1.5rem + env(safe-area-inset-bottom));
+  bottom: calc(var(--dock-gap) + var(--bottom-nav-h) + 1.55rem + env(safe-area-inset-bottom));
   transform: translate(-50%, 20px);
   max-width: min(92vw, 420px);
   padding: 0.7rem 1.2rem;
@@ -4136,11 +4697,13 @@ html[dir="rtl"] select {
   .hamburger {
     display: grid;
   }
-  .bottom-nav {
-    display: flex;
+  .dock {
+    display: block;
   }
   .main {
-    padding: var(--sp-5) var(--sp-5) 7rem;
+    /* Clear the floating dock: its gap, its height, plus breathing room. */
+    padding: var(--sp-5) var(--sp-5)
+      calc(var(--bottom-nav-h) + 3.4rem + env(safe-area-inset-bottom));
     max-width: 720px;
     margin: 0 auto;
   }
@@ -4148,7 +4711,7 @@ html[dir="rtl"] select {
     grid-template-columns: minmax(0, 1fr);
   }
   body {
-    padding-bottom: 4.5rem;
+    padding-bottom: calc(var(--bottom-nav-h) + 2rem + env(safe-area-inset-bottom));
   }
   .home-layout {
     /* minmax(0, …) not 1fr: a bare `1fr` track keeps an `auto` minimum, so it
@@ -4189,13 +4752,14 @@ html[dir="rtl"] select {
     border-radius: var(--radius-lg);
   }
   .footer-inner {
-    /* Bottom padding here is what keeps the fixed bottom nav off the footer. */
+    /* Bottom padding here is what keeps the floating dock off the footer. */
     padding: var(--sp-7) var(--sp-5) var(--sp-6);
     grid-template-columns: 1fr 1fr;
     gap: var(--sp-6) var(--sp-5);
   }
   .footer-bottom {
-    padding: 0.9rem var(--sp-5) calc(5.6rem + env(safe-area-inset-bottom));
+    padding: 0.9rem var(--sp-5)
+      calc(var(--bottom-nav-h) + 1.9rem + env(safe-area-inset-bottom));
   }
   .studio-top {
     grid-template-columns: minmax(0, 1fr);

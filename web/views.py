@@ -595,6 +595,20 @@ def _post_jsonld(request, post, description):
     return [page, work, seo.person_node(request, post.author)]
 
 
+#: The dock offers four formats; `?type=` is a *presentation* hint for the
+#: composer's Type select, never a value the create API trusts. Unknown values
+#: fall back to a text post, and the user-facing labels stay owned by i18n.
+CREATE_TYPE_PARAM_ALIASES = {
+    "prompt": Post.PostType.PROMPT,
+    "text": Post.PostType.PROMPT,
+    "image": Post.PostType.IMAGE,
+    "photo": Post.PostType.IMAGE,
+    "video": Post.PostType.VIDEO,
+    "audio": Post.PostType.AUDIO,
+    "music": Post.PostType.AUDIO,
+}
+
+
 @noindex(seo.ROBOTS_NOINDEX_NOFOLLOW)
 def create_post_page(request):
     context = _base_context(request)
@@ -602,6 +616,9 @@ def create_post_page(request):
     # The model select is fed from the admin-maintained list — posters choose,
     # they never type (posts.views._clean_ai_model enforces the same list).
     context["model_options"] = AIModel.objects.filter(is_active=True)
+    requested_type = (request.GET.get("type") or "").strip().lower()
+    selected_type = CREATE_TYPE_PARAM_ALIASES.get(requested_type, Post.PostType.PROMPT)
+    context["selected_post_type"] = selected_type.value
     labels = seo_labels(request)
     context.update(
         _meta_context(

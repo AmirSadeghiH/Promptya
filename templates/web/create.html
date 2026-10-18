@@ -15,10 +15,10 @@
   <label class="field">
     <span data-i18n="type">{{ i18n.type }}</span>
     <select name="post_type" id="id_post_type">
-      <option value="prompt" data-i18n="prompt_type">{{ i18n.prompt_type }}</option>
-      <option value="image" data-i18n="image">{{ i18n.image }}</option>
-      <option value="video" data-i18n="video">{{ i18n.video }}</option>
-      <option value="audio" data-i18n="audio">{{ i18n.audio }}</option>
+      <option value="prompt" data-i18n="prompt_type" {% if selected_post_type == 'prompt' %}selected{% endif %}>{{ i18n.prompt_type }}</option>
+      <option value="image" data-i18n="image" {% if selected_post_type == 'image' %}selected{% endif %}>{{ i18n.image }}</option>
+      <option value="video" data-i18n="video" {% if selected_post_type == 'video' %}selected{% endif %}>{{ i18n.video }}</option>
+      <option value="audio" data-i18n="audio" {% if selected_post_type == 'audio' %}selected{% endif %}>{{ i18n.audio }}</option>
     </select>
   </label>
 
