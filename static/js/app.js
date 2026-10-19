@@ -114,7 +114,16 @@
         .then((data) => {
           const countEl = btn.querySelector("[data-count]");
           if (countEl) countEl.textContent = action === "like" ? data.like_count : data.save_count;
-          btn.classList.toggle("is-active", action === "like" ? data.liked : data.saved);
+          const active = action === "like" ? data.liked : data.saved;
+          btn.classList.toggle("is-active", active);
+          /* Only the transition *into* the active state celebrates; un-liking
+             is not an event. The class is cleared first so a rapid toggle can
+             replay the same animation. */
+          btn.classList.remove("is-popping");
+          if (active) {
+            void btn.offsetWidth; // let the browser see the class leave, so it replays
+            btn.classList.add("is-popping");
+          }
           if (action === "save") toast(data.saved ? t("saved_toast") : t("removed_from_saved"));
         })
         .catch((err) => {
@@ -550,6 +559,14 @@
     markAll.addEventListener("click", function () {
       post("/api/notifications/read-all/").then(() => {
         document.querySelectorAll(".notification.unread").forEach((el) => el.classList.remove("unread"));
+        const list = document.querySelector(".notification-list");
+        if (list) list.dataset.unreadCount = "0";
+        /* Clears every badge on the page and stops the 3-second pulse in the
+           header module above — on this page and until the next navigation,
+           where the server reports zero unread anyway. */
+        document.dispatchEvent(
+          new CustomEvent("promptya:notifications-read", { detail: { unread: 0 } })
+        );
         toast(t("caught_up_toast"));
       });
     });
@@ -581,25 +598,66 @@
     let loading = false;
     let cursor = loadMore.dataset.nextCursor;
 
+    /* Skeleton cards hold the masonry's height while the next page is in
+       flight, so the sentinel (and therefore the reader's scroll position)
+       does not jump. They are replaced by the real cards when the response
+       lands. */
+    function skeletonCard() {
+      const article = document.createElement("article");
+      article.className = "post-card is-skeleton";
+      article.setAttribute("aria-hidden", "true");
+
+      const media = document.createElement("div");
+      media.className = "post-card-skel-media";
+      const mediaPulse = document.createElement("span");
+      mediaPulse.className = "card-skel-pulse skel-pulse";
+      media.appendChild(mediaPulse);
+      article.appendChild(media);
+
+      const body = document.createElement("div");
+      body.className = "post-card-skel-body";
+      [["82%", false], ["56%", false], ["40%", true]].forEach(function (row) {
+        const line = document.createElement("span");
+        line.className = "post-card-skel-line skel-pulse" + (row[1] ? " is-short" : "");
+        line.style.setProperty("--w", row[0]);
+        body.appendChild(line);
+      });
+      article.appendChild(body);
+      return article;
+    }
+
     const observer = new IntersectionObserver((entries) => {
       if (!entries[0].isIntersecting || loading || !cursor) return;
       loading = true;
+      const placeholders = [skeletonCard(), skeletonCard(), skeletonCard()];
+      placeholders.forEach((card) => grid.appendChild(card));
       const sep = apiUrl.includes("?") ? "&" : "?";
       fetch(`${apiUrl}${sep}cursor=${encodeURIComponent(cursor)}&page_size=12`, {
         credentials: "same-origin",
       })
         .then((r) => r.json())
         .then((data) => {
+          placeholders.forEach((card) => card.remove());
           cursor = data.next_cursor;
           if (!data.results || !data.results.length) {
             observer.disconnect();
+            loading = false;
             return;
           }
-          data.results.forEach((p) => grid.appendChild(buildCard(p)));
+          data.results.forEach((p) => {
+            const card = buildCard(p);
+            card.classList.add("is-arriving");
+            grid.appendChild(card);
+          });
+          initCardSkeletons(grid);
+          softMedia(grid);
           if (!cursor) observer.disconnect();
           loading = false;
         })
-        .catch(() => (loading = false));
+        .catch(() => {
+          placeholders.forEach((card) => card.remove());
+          loading = false;
+        });
     }, { rootMargin: "400px" });
     observer.observe(loadMore);
 
@@ -678,6 +736,17 @@
       media.setAttribute("aria-label", post.title);
 
       if (post.image) {
+        // Same skeleton-reveal slot as the server-rendered cards: the pulsing
+        // frame holds the space while the bitmap decodes.
+        media.dataset.cardSkel = "";
+        const skel = document.createElement("span");
+        skel.className = "card-skel";
+        skel.setAttribute("aria-hidden", "true");
+        const skelPulse = document.createElement("span");
+        skelPulse.className = "card-skel-pulse";
+        skel.appendChild(skelPulse);
+        media.appendChild(skel);
+
         const img = document.createElement("img");
         // Prefer the WebP derivative, exactly as the server-rendered card does.
         img.src = post.image_webp || post.image;
@@ -825,6 +894,221 @@
           if (submit) submit.disabled = false;
         });
     });
+  }
+
+  /* ---------------- Soft media reveal ----------------
+     Images paint the frame they finish decoding in, so a fast cache flashes a
+     picture into place. Every image below gets a short settle instead — but
+     only because this script adds `.media-fade`, which means a reader without
+     JavaScript (or with this file blocked) still sees all of them.
+
+     `load` does not bubble, though it does capture, so one listener on the
+     document covers the server-rendered grid and every card infinite scroll
+     appends later. A failed image is marked loaded too, so its alt text and
+     broken-icon state are never left invisible. */
+  const SOFT_MEDIA_SELECTOR =
+    ".post-card-media img, .detail-media img, .prompt-card-media img";
+
+  function softMedia(root) {
+    (root || document).querySelectorAll(SOFT_MEDIA_SELECTOR).forEach((img) => {
+      if (img.classList.contains("media-fade")) return;
+      // Card images already have the stronger skeleton-reveal treatment (a
+      // pulsing placeholder plus a blur-in). Adding `.media-fade` on top would
+      // stack a second opacity/scale transition on the same element.
+      if (img.closest("[data-card-skel]")) return;
+      img.classList.add("media-fade");
+      // Already decoded before this ran: show it without a fade rather than
+      // blinking it out and back in.
+      if (img.complete) img.classList.add("is-loaded");
+    });
+  }
+
+  /* Card frames wait on this same capture listener: `load` does not bubble, so
+     one document-level listener covers server-rendered and appended cards. A
+     failed image is revealed too, so its alt text/broken state is never stuck
+     behind a pulsing placeholder. */
+  function settleMedia(target) {
+    if (target.tagName !== "IMG") return;
+    if (target.classList.contains("media-fade")) target.classList.add("is-loaded");
+    const frame = target.closest("[data-card-skel]");
+    if (frame) frame.classList.add("is-loaded");
+  }
+
+  document.addEventListener("load", (e) => settleMedia(e.target), true);
+  document.addEventListener("error", (e) => settleMedia(e.target), true);
+
+  softMedia();
+
+  /* ---------------- Skeleton reveal (VibeFarsi `skeleton-reveal`) ----------------
+     The profile header renders both layers at once: a pulsing skeleton and the
+     real content, stacked in one grid cell. This waits for the header's avatar
+     to decode, holds the skeleton for a short floor so the transition is
+     perceptible, and gives up after 2 s so a slow image can never trap the
+     page behind a placeholder. `inert` keeps the hidden controls out of the
+     tab order until the real layer is visible.
+
+     A reader without JavaScript never matches this selector (`html.js` is set
+     by the inline theme script), so no skeleton is ever shown to them. */
+  function revealSkeleton(box) {
+    var minDelay = Number(box.dataset.minDelay || 420);
+    var started = performance.now();
+    var content = box.querySelector(".skel-reveal-content");
+    var avatar = content && content.querySelector("img");
+    var done = false;
+
+    function finish() {
+      if (done) return;
+      done = true;
+      var wait = Math.max(0, minDelay - (performance.now() - started));
+      setTimeout(function () {
+        if (content) content.removeAttribute("inert");
+        box.dataset.loading = "false";
+        box.setAttribute("aria-busy", "false");
+      }, wait);
+    }
+
+    if (avatar && !avatar.complete) {
+      avatar.addEventListener("load", finish, { once: true });
+      avatar.addEventListener("error", finish, { once: true });
+      setTimeout(finish, 2000);
+    } else {
+      finish();
+    }
+  }
+
+  function initSkeletonReveals(root) {
+    (root || document)
+      .querySelectorAll('[data-skeleton-reveal][data-loading="true"]')
+      .forEach(revealSkeleton);
+  }
+
+  initSkeletonReveals();
+
+  /* ---------------- Card skeletons ----------------
+     Server-rendered cards carry `data-card-skel` plus a pulsing layer; the
+     image is hidden by CSS until its frame is marked loaded. A cached image
+     can be complete before this runs, so check once here as well. */
+  function initCardSkeletons(root) {
+    (root || document)
+      .querySelectorAll("[data-card-skel]")
+      .forEach(function (frame) {
+        var img = frame.querySelector("img");
+        if (!img || img.complete) frame.classList.add("is-loaded");
+      });
+  }
+
+  initCardSkeletons();
+
+  /* ---------------- Announcement banner ----------------
+     The banner is server-rendered from the admin-managed singleton. The
+     inline script in the partial removes an already-dismissed announcement
+     before first paint; this only handles the close button. The key changes
+     when an editor edits the banner, so a new announcement is never hidden by
+     a dismissal of the previous one. */
+  const banner = document.querySelector("[data-banner]");
+  if (banner) {
+    const closeBanner = banner.querySelector("[data-banner-close]");
+    if (closeBanner) {
+      closeBanner.addEventListener("click", function () {
+        banner.classList.add("is-dismissed");
+        try {
+          localStorage.setItem("promptya-banner:" + banner.dataset.bannerKey, "1");
+        } catch (e) {
+          /* private mode — the dismissal simply does not persist */
+        }
+        setTimeout(function () { banner.remove(); }, 300);
+      });
+    }
+  }
+
+  /* ---------------- Notification bell (VibeFarsi `notification-badge`) ----------------
+     The real unread count from the server rides in the badge; the badge slides
+     in and the bell rings every 3 seconds while there is anything unread. The
+     loop stops for good when the reader marks everything as read (the
+     notifications page dispatches `promptya:notifications-read`). */
+  const FA_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
+  function localizedNumber(value) {
+    const text = String(value);
+    return LANG === "fa" ? text.replace(/\d/g, (d) => FA_DIGITS[Number(d)]) : text;
+  }
+
+  const notifBell = document.querySelector("[data-notif-bell]");
+  if (notifBell) {
+    const notifCount = notifBell.querySelector("[data-notif-count]");
+    const notifLabel = notifBell.dataset.label || t("notifications");
+    const dockBadge = document.querySelector(".dock-more .dock-badge");
+    const dockMore = dockBadge && dockBadge.closest(".dock-more");
+    const drawerCount = document.querySelector(".drawer-link .drawer-count");
+    let unread = Math.max(0, Number(notifBell.dataset.unread) || 0);
+    let pulseTimer = null;
+
+    function renderUnread() {
+      const has = unread > 0;
+      const badgeText = has ? (unread > 99 ? "99+" : localizedNumber(unread)) : "";
+      notifBell.classList.toggle("show-badge", has);
+      notifBell.dataset.unread = String(unread);
+      notifBell.setAttribute(
+        "aria-label",
+        has ? notifLabel + " (" + localizedNumber(unread) + ")" : notifLabel
+      );
+      if (notifCount) notifCount.textContent = badgeText;
+      if (dockBadge) dockBadge.textContent = badgeText;
+      if (dockMore) dockMore.classList.toggle("show-badge", has);
+      if (drawerCount) {
+        drawerCount.textContent = badgeText;
+        drawerCount.hidden = !has;
+      }
+    }
+
+    function pulseBadge() {
+      if (unread <= 0) return;
+      // Clear first, force a style flush, then re-add: without the reflow the
+      // browser coalesces the class change and the animation never replays.
+      notifBell.classList.remove("is-ringing", "is-popping");
+      void notifBell.offsetWidth;
+      notifBell.classList.add("is-ringing", "is-popping");
+    }
+
+    function stop(unreadNow) {
+      unread = Math.max(0, Number(unreadNow) || 0);
+      clearInterval(pulseTimer);
+      pulseTimer = null;
+      renderUnread();
+      notifBell.classList.remove("is-ringing", "is-popping");
+    }
+
+    renderUnread();
+    if (unread > 0) {
+      // One beat after load, then every 3 s until everything is read.
+      setTimeout(pulseBadge, 900);
+      pulseTimer = setInterval(pulseBadge, 3000);
+    }
+    document.addEventListener("promptya:notifications-read", function (event) {
+      stop(event && event.detail ? event.detail.unread : 0);
+    });
+  }
+
+  /* ---------------- Top bar elevation ----------------
+     The bar is translucent and sits over the page; a shadow that only appears
+     once content is underneath tells the reader it is floating. One passive
+     listener, one rAF, and a class change only when the threshold is crossed. */
+  const topbar = document.querySelector(".topbar");
+  if (topbar) {
+    let elevationQueued = false;
+    const syncElevation = () => {
+      topbar.classList.toggle("is-scrolled", window.scrollY > 8);
+      elevationQueued = false;
+    };
+    window.addEventListener(
+      "scroll",
+      () => {
+        if (elevationQueued) return;
+        elevationQueued = true;
+        requestAnimationFrame(syncElevation);
+      },
+      { passive: true }
+    );
+    syncElevation();
   }
 
   /* ---------------- Keyboard shortcut ---------------- */

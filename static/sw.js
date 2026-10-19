@@ -1,5 +1,5 @@
 /* Promptya service worker — offline shell + smart caching */
-const VERSION = "promptya-v6-dock";
+const VERSION = "promptya-v7-vibefarsi";
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const IMAGE_CACHE = `${VERSION}-images`;

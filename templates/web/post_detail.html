@@ -25,7 +25,8 @@
            alt="{{ post.title }} — {{ post.author.display_name|default:post.author.username }}"
            {% seo_image_attrs post.image_width post.image_height priority="lcp" %}>
     {% elif post.video %}
-      <video src="{{ post.video }}" data-media-player playsinline preload="metadata"></video>
+      <video src="{{ post.video }}" data-media-player playsinline preload="metadata"
+             data-title="{{ post.title }}"></video>
     {% elif post.audio %}
       <div class="detail-audio-card">
         <audio src="{{ post.audio }}" data-media-player preload="metadata"

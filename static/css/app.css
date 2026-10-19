@@ -837,11 +837,13 @@ select {
   border: 1px solid var(--border);
   font-size: var(--fs-xs);
   color: var(--text-secondary);
-  transition: border-color var(--dur-2) var(--ease), color var(--dur-2) var(--ease);
+  transition: border-color var(--dur-2) var(--ease), color var(--dur-2) var(--ease),
+    transform var(--dur-2) var(--ease);
 }
 .chip:hover {
   border-color: var(--accent);
   color: var(--accent-text);
+  transform: translateY(-1px);
 }
 .chip-list {
   display: flex;
@@ -999,6 +1001,13 @@ a.creator-name:hover,
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--border);
+  transition: box-shadow var(--dur-3) var(--ease), border-color var(--dur-3) var(--ease);
+}
+/* Set by app.js once the page has moved off the top: the bar earns a shadow
+   only while it is covering content. */
+.topbar.is-scrolled {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-2);
 }
 
 .logo {
@@ -3446,6 +3455,7 @@ details.post-action-menu[open] > .action-trigger {
   gap: 0.9rem;
 }
 .studio-latent-plate {
+  --vf-cell: rgba(243, 243, 247, 0.34);
   position: relative;
   overflow: hidden;
   min-height: 232px;
@@ -3455,24 +3465,95 @@ details.post-action-menu[open] > .action-trigger {
   text-align: center;
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius-lg);
-  background: radial-gradient(circle at 1px 1px, var(--border-strong) 1px, transparent 0) 0 0 / 22px 22px,
-    radial-gradient(120% 120% at 0% 0%, var(--prompt-glow) 0%, transparent 55%),
+  background: radial-gradient(120% 120% at 0% 0%, var(--prompt-glow) 0%, transparent 55%),
     var(--bg-elevated);
 }
-.studio-latent-sweep {
+/* Light mode gets its own cell colour rather than a flipped one: a bright grid
+   on white reads as damage, and the dark cells have to sit lower than their
+   dark-mode counterparts — the same alpha that shimmers on #121219 turns into a
+   grey checkerboard on #ffffff. */
+:root[data-theme="light"] .studio-latent-plate {
+  --vf-cell: rgba(23, 23, 31, 0.18);
+}
+
+/* ---- The installed VibeFarsi FlickerBackground --------------------------
+   components/backgrounds/flicker.tsx, translated to the plain DOM calls in
+   studio.js. A 12×6 cell grid, 1px gutters, masked by a centred ellipse so the
+   edges dissolve. Each cell runs the same `flicker` keyframes on its own
+   duration and negative delay, which is what makes the grid shimmer instead of
+   blinking in unison. */
+.vf-flicker {
   position: absolute;
   inset: 0;
-  background: linear-gradient(100deg, transparent 30%, var(--accent-soft) 50%, transparent 70%);
-  transform: translateX(-100%);
-  animation: studio-sweep 2.4s var(--ease) infinite;
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  grid-template-rows: repeat(6, 1fr);
+  gap: 1px;
+  padding: 1px;
+  pointer-events: none;
+  -webkit-mask-image: radial-gradient(ellipse at center, #000 30%, transparent 80%);
+  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 80%);
 }
-@keyframes studio-sweep {
-  to {
-    transform: translateX(100%);
+.vf-flicker > span {
+  background: var(--vf-cell);
+  animation: vf-flicker var(--vf-dur, 2.2s) ease-in-out var(--vf-delay, 0s) infinite;
+  will-change: opacity;
+}
+@keyframes vf-flicker {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 0.9;
   }
 }
+
+/* The same grid at rest: the idle canvas and the finished canvas share one
+   surface, so the plate does not change character between states. */
+.studio-latent-plate:not(.is-generating) .vf-flicker > span {
+  animation: none;
+  opacity: 0.35;
+}
+/* While a request is in flight the plate warms up: a solid frame and a slow
+   accent bloom under the grid, so "working" is legible without a spinner. */
+.studio-latent-plate.is-generating {
+  border-style: solid;
+  border-color: var(--border-strong);
+}
+.studio-latent-plate.is-generating::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(60% 70% at 50% 50%, var(--accent-soft), transparent 72%);
+  animation: studio-breathe 3.6s ease-in-out infinite;
+}
+@keyframes studio-breathe {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+/* The plate hands the canvas over to the image instead of being replaced. */
+.studio-latent.is-leaving {
+  animation: studio-plate-out 220ms var(--ease) forwards;
+  pointer-events: none;
+}
+@keyframes studio-plate-out {
+  to {
+    opacity: 0;
+    scale: 0.985;
+  }
+}
+
 .studio-latent-prompt {
   position: relative;
+  z-index: 1;
   margin: 0;
   max-width: 56ch;
   font-family: var(--mono);
@@ -3554,6 +3635,42 @@ details.post-action-menu[open] > .action-trigger {
   width: 100%;
   aspect-ratio: 1 / 1;
   object-fit: cover;
+  /* Held back until the bitmap is ready, then developed out of a blur. */
+  opacity: 0;
+  scale: 1.035;
+  filter: blur(12px);
+  transition: opacity 560ms var(--ease), scale 900ms var(--ease), filter 700ms var(--ease),
+    transform 700ms var(--ease);
+}
+.generation-frame img:not(.is-loaded) {
+  will-change: opacity, scale, filter;
+}
+.generation-frame img.is-loaded {
+  opacity: 1;
+  scale: 1;
+  filter: none;
+}
+/* A result card arrives from below rather than appearing in place. */
+.generation-card.is-arriving {
+  animation: generation-arrive 520ms var(--ease) both;
+}
+@keyframes generation-arrive {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+    scale: 0.985;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+.generation-card .generation-frame {
+  overflow: hidden;
+}
+.generation-card:hover .generation-frame img.is-loaded {
+  transform: scale(1.03);
 }
 /* The hero shows the whole frame, never a crop: the image keeps its own shape
    at up to its natural size, matted inside the frame instead of stretched. */
@@ -4457,7 +4574,7 @@ html[dir="rtl"] .pl-knob {
   position: fixed;
   left: 50%;
   bottom: calc(var(--dock-gap) + var(--bottom-nav-h) + 1.55rem + env(safe-area-inset-bottom));
-  transform: translate(-50%, 20px);
+  transform: translate(-50%, 18px) scale(0.96);
   max-width: min(92vw, 420px);
   padding: 0.7rem 1.2rem;
   background: var(--bg-elevated);
@@ -4468,12 +4585,14 @@ html[dir="rtl"] .pl-knob {
   box-shadow: var(--shadow-3);
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--dur-3) var(--ease), transform var(--dur-3) var(--ease);
+  /* Springs up; leaves on the shorter ease so it is out of the way quickly. */
+  transition: opacity var(--dur-3) var(--ease), transform 420ms var(--ease-spring);
   z-index: var(--z-toast);
 }
 .toast.show {
   opacity: 1;
-  transform: translate(-50%, 0);
+  transform: translate(-50%, 0) scale(1);
+  transition: opacity var(--dur-3) var(--ease), transform 460ms var(--ease-spring);
 }
 
 /* Shimmer placeholder for content that has not arrived yet. */
@@ -4946,8 +5065,21 @@ html[dir="rtl"] select {
   .btn-primary:hover {
     transform: none;
   }
-  .studio-latent-sweep {
-    display: none;
+  /* The flicker component is decorative, but it is also the only thing in the
+     plate; keep the grid visible, just stopped. */
+  .vf-flicker > span,
+  .studio-latent-plate.is-generating::after,
+  .studio-latent.is-leaving,
+  .generation-card.is-arriving {
+    animation: none !important;
+  }
+  .vf-flicker > span {
+    opacity: 0.35;
+  }
+  .generation-frame img {
+    opacity: 1;
+    scale: 1;
+    filter: none;
   }
 }
 
@@ -6199,3 +6331,1051 @@ body.modal-open {
   margin-top: var(--sp-5);
 }
 
+
+/* ==========================================================================
+   30  Motion system
+   --------------------------------------------------------------------------
+   Motion is a reading aid, not decoration: things arrive from where they will
+   settle and never move while you are trying to read them. Three rules keep
+   it cheap enough to sit under a fast page:
+     · animate opacity / translate / scale / filter only — never layout, never
+       a property that forces a repaint of the whole page;
+     · prefer CSS scroll timelines over scroll listeners, so the work happens
+       on the compositor and degrades to "already visible" where unsupported;
+     · every loop is opt-out under prefers-reduced-motion (top of this file).
+   ========================================================================== */
+
+/* ---- Cross-document view transitions -----------------------------------
+   The browser snapshots the outgoing page, swaps the document, and animates
+   the two over each other — no client-side router involved. The brand mark is
+   named so it travels between headers instead of fading with everything else.
+   Unsupported browsers navigate exactly as they did before. */
+@view-transition {
+  navigation: auto;
+}
+.topbar .logo-mark {
+  view-transition-name: brand-mark;
+}
+::view-transition-group(brand-mark) {
+  animation-duration: 360ms;
+  animation-timing-function: var(--ease);
+}
+::view-transition-old(root) {
+  animation: page-leave 180ms var(--ease) both;
+}
+::view-transition-new(root) {
+  animation: page-enter 320ms var(--ease) both;
+}
+@keyframes page-leave {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes page-enter {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---- Scroll-driven reveals ---------------------------------------------
+   Cards settle into place as they enter the viewport. The range ends when
+   just over half the card has entered, so a card already on screen at load is
+   already in its final position rather than frozen half-way.
+
+   Deliberately *translate and scale only, never opacity*: a scroll timeline
+   leaves a below-the-fold card in its `from` state, and a crawler that never
+   scrolls would then meet a grid of fully transparent posts — hidden text by
+   every definition. A card that is merely 20px lower than its final position
+   is still a card. Pure transforms also stay on the compositor, so a screenful
+   of them costs no layout or paint. `transform` is left free for each card's
+   own hover lift. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes card-rise {
+      from {
+        translate: 0 22px;
+        scale: 0.985;
+      }
+      to {
+        translate: 0 0;
+        scale: 1;
+      }
+    }
+    @keyframes title-rise {
+      from {
+        translate: 0 12px;
+      }
+      to {
+        translate: 0 0;
+      }
+    }
+
+    .post-card,
+    .prompt-card,
+    .challenge-card {
+      animation: card-rise linear both;
+      animation-timeline: view();
+      /* Settled by the time just over half the card is on screen, so a card
+         that is fully visible at load is fully visible, not half-faded. */
+      animation-range: entry 0% entry 55%;
+    }
+    .section-title {
+      animation: title-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 20% entry 100%;
+    }
+  }
+}
+
+/* ---- Media fade-in -----------------------------------------------------
+   Images paint the frame they finish decoding in, which on a warm cache is a
+   hard pop. app.js adds `.media-fade` and then `.is-loaded` on load, so a
+   reader without JavaScript keeps every image visible, and a broken image
+   still shows its broken state. */
+.post-card-media img.media-fade,
+.detail-media img.media-fade,
+.prompt-card-media img.media-fade {
+  opacity: 0;
+  scale: 1.02;
+  transition: opacity 520ms var(--ease), scale 720ms var(--ease);
+}
+.post-card-media img.media-fade.is-loaded,
+.detail-media img.media-fade.is-loaded,
+.prompt-card-media img.media-fade.is-loaded {
+  opacity: 1;
+  scale: 1;
+}
+
+/* ---- Press feedback ----------------------------------------------------
+   Every tap target settles a little under the finger and springs back. Kept
+   quick (90ms in, the element's own duration out) so it reads as touch, not
+   as an animation. */
+.btn:active,
+.icon-btn:active,
+.stat-btn:active,
+.use-prompt-btn:active,
+.lang-btn:active,
+.chip:active {
+  transform: scale(0.97);
+  transition-duration: 90ms;
+}
+
+/* ---- Feed tabs: the active rule draws in from the centre ---------------- */
+.feed-tabs .tab {
+  position: relative;
+}
+.feed-tabs .tab::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0.7rem;
+  inset-block-end: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: 0;
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 320ms var(--ease), opacity 200ms var(--ease);
+}
+.feed-tabs .tab:hover::after {
+  opacity: 0.5;
+  transform: scaleX(0.55);
+}
+.feed-tabs .tab.active::after {
+  opacity: 1;
+  transform: scaleX(1);
+}
+/* The old static border is replaced by the rule above, not doubled by it. */
+.feed-tabs .tab.active {
+  border-bottom-color: transparent;
+}
+
+/* ---- Sidebar / drawer: an accent spine marks the current page ----------- */
+.sidenav-link,
+.drawer-link {
+  position: relative;
+}
+.sidenav-link::before,
+.drawer-link::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block: 9px;
+  width: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  transform: scaleY(0);
+  transform-origin: center;
+  transition: transform 260ms var(--ease);
+}
+.sidenav-link:hover::before,
+.drawer-link:hover::before {
+  transform: scaleY(0.4);
+}
+.sidenav-link.active::before,
+.drawer-link.active::before {
+  transform: scaleY(1);
+}
+
+/* ---- Like / save: the icon takes the hit --------------------------------
+   `.is-popping` is applied by app.js only on the transition into the active
+   state, so a page full of already-liked cards does not animate on load. */
+.stat-btn.is-popping .icon {
+  animation: stat-pop 460ms var(--ease-spring);
+}
+@keyframes stat-pop {
+  0% {
+    scale: 1;
+  }
+  35% {
+    scale: 1.45;
+  }
+  70% {
+    scale: 0.9;
+  }
+  100% {
+    scale: 1;
+  }
+}
+
+/* ---- "Use prompt": the spark nudges forward ----------------------------- */
+.use-prompt-btn .icon {
+  transition: scale 260ms var(--ease-spring);
+}
+.use-prompt-btn:hover .icon {
+  scale: 1.15;
+}
+
+/* ---- Wallet: the balance registers the change --------------------------- */
+.wallet-figure.is-bumped {
+  animation: wallet-bump 520ms var(--ease-spring);
+  transform-origin: center;
+}
+@keyframes wallet-bump {
+  35% {
+    scale: 1.09;
+  }
+}
+
+/* ---- Studio status dot: a slow ring, meaning "the provider is up" -------- */
+.studio-chip-dot {
+  position: relative;
+}
+.studio-chip:not([data-off]) .studio-chip-dot::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 1px solid var(--success);
+  animation: dot-ring 2.8s ease-out infinite;
+}
+@keyframes dot-ring {
+  from {
+    opacity: 0.5;
+    scale: 0.6;
+  }
+  to {
+    opacity: 0;
+    scale: 1.5;
+  }
+}
+
+/* ---- Flash messages slide down with the page ---------------------------- */
+.flash {
+  animation: flash-in 380ms var(--ease) both;
+}
+@keyframes flash-in {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+}
+
+/* ---- Reduced motion -----------------------------------------------------
+   The global rule at the top of the file clamps durations; scroll timelines
+   ignore durations, so the reveals are switched off outright here. */
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
+  .post-card,
+  .prompt-card,
+  .challenge-card,
+  .section-title {
+    animation: none !important;
+    translate: none !important;
+    scale: none !important;
+  }
+  .stat-btn.is-popping .icon,
+  .studio-chip:not([data-off]) .studio-chip-dot::after,
+  .flash {
+    animation: none !important;
+  }
+  .toast,
+  .toast.show {
+    transform: translate(-50%, 0);
+  }
+}
+
+/* ==========================================================================
+   29  Announcement banner  (VibeFarsi `banner`)
+   --------------------------------------------------------------------------
+   A one-line announcement strip above the sticky header. It is driven by the
+   admin-managed core.SiteBanner singleton and dismissed client-side, with the
+   dismissal remembered per announcement (the storage key changes when an
+   editor edits the copy). The markup is web/partials/banner.html.
+   ========================================================================== */
+
+.site-banner {
+  position: relative;
+  z-index: calc(var(--z-topbar) + 1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-3);
+  max-height: 140px;
+  padding: 0.55rem 3rem;
+  background: var(--brand-gradient);
+  color: #fff;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
+  text-align: center;
+  overflow: hidden;
+  transition: opacity var(--dur-3) var(--ease), max-height var(--dur-3) var(--ease),
+    padding var(--dur-3) var(--ease);
+}
+.site-banner.is-dismissed {
+  opacity: 0;
+  max-height: 0;
+  padding-block: 0;
+  pointer-events: none;
+}
+.site-banner-text {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.site-banner-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1.5px;
+}
+.site-banner-action .icon {
+  width: 14px;
+  height: 14px;
+}
+/* VibeFarsi draws the arrow pointing left because the block is RTL. In the
+   LTR half of this bilingual site "forward" points right. */
+html[dir="ltr"] .site-banner-action .icon {
+  transform: scaleX(-1);
+}
+.site-banner-close {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: var(--sp-3);
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: #fff;
+  opacity: 0.82;
+  cursor: pointer;
+  transition: opacity var(--dur-2) var(--ease), background var(--dur-2) var(--ease);
+}
+.site-banner-close:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.18);
+}
+.site-banner-close .icon {
+  width: 16px;
+  height: 16px;
+}
+.site-banner-close:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .site-banner {
+    padding-inline: 2.4rem;
+    font-size: var(--fs-xs);
+  }
+  .site-banner-text {
+    white-space: normal;
+  }
+}
+
+
+/* ==========================================================================
+   30  Skeleton reveal  (VibeFarsi `skeleton-reveal`)
+   --------------------------------------------------------------------------
+   Two layers share one grid cell, so the real content never shifts when it
+   arrives. While loading the skeleton pulses; on reveal it blurs out as the
+   content un-blurs, rises 4px and takes over. The animation is pure CSS
+   transitions — no per-frame JavaScript.
+
+   Everything is scoped to `html.js`, which the inline theme script adds before
+   first paint: a reader without JavaScript only ever sees the finished content.
+   ========================================================================== */
+
+.skel-reveal {
+  display: grid;
+}
+.skel-reveal > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.skel-reveal-skeleton {
+  display: none;
+}
+.skel-reveal-content {
+  transition: opacity 400ms ease-in-out, filter 400ms ease-in-out,
+    transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.js .skel-reveal-skeleton {
+  display: block;
+}
+.js .skel-reveal[data-loading="true"] .skel-reveal-skeleton {
+  opacity: 1;
+  filter: blur(0);
+}
+.js .skel-reveal[data-loading="true"] .skel-reveal-content {
+  opacity: 0;
+  filter: blur(2px);
+  transform: translateY(4px);
+  pointer-events: none;
+}
+.js .skel-reveal[data-loading="false"] .skel-reveal-skeleton {
+  opacity: 0;
+  filter: blur(2px);
+  pointer-events: none;
+}
+.js .skel-reveal[data-loading="false"] .skel-reveal-content {
+  opacity: 1;
+  filter: blur(0);
+  transform: translateY(0);
+}
+
+@keyframes vf-pulse-soft {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.skel-reveal-pulse,
+.skel-pulse {
+  animation: vf-pulse-soft 1.2s ease-in-out infinite;
+}
+
+.skel-block {
+  display: block;
+  background: var(--bg-hover);
+  border-radius: var(--radius-sm);
+}
+.skel-line {
+  width: var(--skel-w, 100%);
+  height: var(--skel-h, 12px);
+  margin-block: 6px;
+}
+.skel-avatar {
+  width: 88px;
+  height: 88px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+/* ---- Profile head ------------------------------------------------------- */
+.skel-profile {
+  margin-bottom: var(--sp-7);
+}
+.skel-profile .profile-head {
+  margin-bottom: 0;
+}
+.profile-head-skeleton {
+  pointer-events: none;
+  background: var(--bg-card);
+}
+.profile-head-skeleton .profile-info {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.profile-head-skeleton .profile-stats {
+  margin-top: 2px;
+}
+
+@media (max-width: 640px) {
+  .profile-head-skeleton .profile-info {
+    align-items: center;
+    width: 100%;
+  }
+  .profile-head-skeleton .profile-stats {
+    justify-content: center;
+  }
+}
+
+/* ---- Prompt cards -------------------------------------------------------
+   The media frame becomes the skeleton-reveal slot: a pulsing placeholder
+   holds the frame while the bitmap decodes, then blurs out as the image
+   un-blurs and settles. `.is-loaded` is set by app.js (and by the capture
+   listener for cards appended by infinite scroll). */
+.post-card-media[data-card-skel] .card-skel {
+  display: none;
+}
+.js .post-card-media[data-card-skel] .card-skel {
+  display: block;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bg-hover);
+  transition: opacity 400ms ease-in-out, filter 400ms ease-in-out;
+}
+.card-skel-pulse {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 22%,
+    var(--border-strong) 48%,
+    transparent 74%
+  );
+  background-size: 220% 100%;
+}
+.js .post-card-media[data-card-skel] img {
+  opacity: 0;
+  filter: blur(10px);
+  transform: translateY(4px) scale(1.015);
+  transition: opacity 400ms ease-in-out, filter 400ms ease-in-out,
+    transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.js .post-card-media[data-card-skel].is-loaded img {
+  opacity: 1;
+  filter: blur(0);
+  transform: translateY(0) scale(1);
+}
+.js .post-card-media[data-card-skel].is-loaded .card-skel {
+  opacity: 0;
+  filter: blur(2px);
+  pointer-events: none;
+}
+
+/* Skeleton cards shown while the next infinite-scroll page is in flight. */
+.post-card.is-skeleton {
+  pointer-events: none;
+}
+.post-card-skel-media {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: var(--bg-hover);
+  overflow: hidden;
+}
+.post-card-skel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--sp-4);
+}
+.post-card-skel-line {
+  height: 12px;
+  width: var(--w, 70%);
+  border-radius: 6px;
+  background: var(--bg-hover);
+}
+.post-card-skel-line.is-short {
+  height: 10px;
+}
+
+/* New cards appended by infinite scroll settle into the masonry. */
+.post-card.is-arriving {
+  animation: card-arrive 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes card-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* ==========================================================================
+   31  Notification badge  (VibeFarsi `notification-badge`)
+   --------------------------------------------------------------------------
+   The badge slides in diagonally out of the bell and its dot pops with a
+   spring; the bell itself only gives a short ring. app.js replays the pulse
+   every 3 seconds while the account has unread notifications and stops once
+   "Mark all as read" clears them.
+   ========================================================================== */
+
+.notif-bell {
+  overflow: visible;
+}
+.notif-bell-icon {
+  display: inline-flex;
+  transform-origin: top center;
+}
+.notif-bell.is-ringing .notif-bell-icon {
+  animation: vf-bell-ring 0.9s cubic-bezier(0.36, 0.07, 0.19, 0.97) 0.12s both;
+}
+.notif-badge {
+  --bx: -8px;
+  position: absolute;
+  top: -5px;
+  inset-inline-end: -7px;
+  display: inline-flex;
+  pointer-events: none;
+  will-change: transform;
+}
+[dir="rtl"] .notif-badge {
+  --bx: 8px;
+}
+.notif-bell.is-popping .notif-badge {
+  animation: vf-badge-slide 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.notif-badge-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--like);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px var(--bg-elevated);
+  opacity: 0;
+  transform: scale(0);
+  filter: blur(2px);
+  transition: transform 0.5s cubic-bezier(0.34, 1.36, 0.64, 1),
+    opacity 0.4s cubic-bezier(0.34, 1.36, 0.64, 1),
+    filter 0.5s cubic-bezier(0.34, 1.36, 0.64, 1);
+  will-change: transform, opacity, filter;
+}
+.notif-bell.show-badge .notif-badge-dot {
+  opacity: 1;
+  transform: scale(1);
+  filter: blur(0);
+}
+.notif-bell.is-popping .notif-badge-dot {
+  animation: vf-badge-pop 0.5s cubic-bezier(0.34, 1.36, 0.64, 1) both;
+}
+@keyframes vf-badge-slide {
+  from {
+    transform: translate(var(--bx), 12px);
+  }
+  to {
+    transform: translate(0, 0);
+  }
+}
+@keyframes vf-badge-pop {
+  0% {
+    opacity: 0;
+    scale: 0.2;
+    filter: blur(2px);
+  }
+  100% {
+    opacity: 1;
+    scale: 1;
+    filter: blur(0);
+  }
+}
+@keyframes vf-bell-ring {
+  0%,
+  100% {
+    rotate: 0deg;
+  }
+  12% {
+    rotate: 14deg;
+  }
+  28% {
+    rotate: -10deg;
+  }
+  44% {
+    rotate: 6deg;
+  }
+  60% {
+    rotate: -3deg;
+  }
+  76% {
+    rotate: 1deg;
+  }
+}
+
+/* The mobile dock's "More" button carries the same count. It used to be an
+   8px dot; it is now a pill so the number is legible. */
+.dock-more .dock-badge {
+  display: grid;
+  place-items: center;
+  width: auto;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+
+
+/* ==========================================================================
+   32  Video player  (VibeFarsi `video-player`)
+   --------------------------------------------------------------------------
+   Native <video>, custom controls: a 16:9 box reserved before load, a large
+   play surface while paused, an LTR timeline (time flows left→right in every
+   language), a speed menu with menuitemradio items, mute and fullscreen. The
+   transport row keeps ≥44px hit targets. Rendering lives in static/js/player.js.
+   ========================================================================== */
+
+.pl-vp-controls {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 2;
+  direction: ltr;
+  padding: 1.8rem 0.55rem 0.35rem;
+  background: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.86) 0%,
+    rgba(0, 0, 0, 0.5) 55%,
+    transparent 100%
+  );
+  color: #fff;
+  transition: opacity var(--dur-3) var(--ease), transform var(--dur-3) var(--ease);
+}
+.pl-wrapper.pl-idle .pl-vp-controls {
+  opacity: 0;
+  transform: translateY(6px);
+  pointer-events: none;
+}
+.pl-vp-chapter {
+  margin: 0;
+  padding: 0 0.5rem 0.3rem;
+  font-size: var(--fs-xs);
+  color: rgba(255, 255, 255, 0.86);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pl-vp-timeline {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 20px;
+  margin-inline: 0.5rem;
+}
+.pl-vp-track {
+  position: absolute;
+  inset-inline: 0;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.26);
+  overflow: hidden;
+  pointer-events: none;
+  transition: height var(--dur-1) var(--ease);
+}
+.pl-vp-buffer,
+.pl-vp-fill {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 0;
+}
+.pl-vp-buffer {
+  background: rgba(255, 255, 255, 0.34);
+}
+.pl-vp-fill {
+  background: var(--accent);
+}
+.pl-vp-marker {
+  position: absolute;
+  top: 50%;
+  width: 2px;
+  height: 8px;
+  translate: -1px -50%;
+  background: rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+}
+.pl-vp-range {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  border: 0;
+  background: transparent;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  box-shadow: none;
+}
+.pl-vp-range:focus {
+  box-shadow: none;
+}
+.pl-vp-range::-webkit-slider-runnable-track {
+  height: 4px;
+  background: transparent;
+  border: 0;
+}
+.pl-vp-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  margin-top: -4.5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+  transition: width var(--dur-1) var(--ease), height var(--dur-1) var(--ease);
+}
+.pl-vp-range::-moz-range-track {
+  height: 4px;
+  background: transparent;
+  border: 0;
+}
+.pl-vp-range::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+}
+.pl-vp-timeline:hover .pl-vp-track,
+.pl-vp-range:focus-visible ~ .pl-vp-track {
+  height: 6px;
+}
+.pl-vp-range:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.7);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.pl-vp-range:focus-visible::-webkit-slider-thumb {
+  width: 15px;
+  height: 15px;
+  margin-top: -5.5px;
+}
+
+.pl-vp-row {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+.pl-vp-btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.92);
+  cursor: pointer;
+  transition: background var(--dur-2) var(--ease), color var(--dur-2) var(--ease),
+    transform var(--dur-1) var(--ease);
+}
+.pl-vp-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+}
+.pl-vp-btn:active {
+  transform: scale(0.94);
+}
+.pl-vp-btn:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.7);
+  outline-offset: -2px;
+}
+.pl-vp-btn .icon {
+  width: 20px;
+  height: 20px;
+}
+.pl-vp-time {
+  padding-inline: 0.4rem;
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.86);
+  white-space: nowrap;
+}
+.pl-vp-spacer {
+  flex: 1;
+}
+.pl-vp-rate {
+  position: relative;
+}
+.pl-vp-rate-btn {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 0.4rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: var(--fs-xs);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background var(--dur-2) var(--ease), color var(--dur-2) var(--ease);
+}
+.pl-vp-rate-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+}
+.pl-vp-rate-btn:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.7);
+  outline-offset: 2px;
+}
+.pl-vp-menu {
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: calc(100% + 8px);
+  min-width: 116px;
+  padding: 4px 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--radius-md);
+  background: rgba(10, 10, 15, 0.94);
+  box-shadow: var(--shadow-2);
+  overflow: hidden;
+  z-index: 3;
+}
+.pl-vp-menu[hidden] {
+  display: none;
+}
+.pl-vp-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 0.8rem;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font-size: var(--fs-sm);
+  text-align: start;
+  cursor: pointer;
+}
+.pl-vp-menu button:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.pl-vp-menu button[aria-checked="true"] {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.pl-vp-menu button:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.7);
+  outline-offset: -2px;
+}
+/* Paused overlay: a big play affordance with the clip's title. */
+.pl-vp-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 0;
+  background: rgba(0, 0, 0, 0.34);
+  color: #fff;
+  cursor: pointer;
+  transition: opacity var(--dur-2) var(--ease);
+}
+.pl-vp-overlay[hidden] {
+  display: none;
+}
+.pl-vp-play-badge {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: #fff;
+  color: #000;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5);
+  transition: transform var(--dur-3) var(--ease);
+}
+.pl-vp-overlay:hover .pl-vp-play-badge {
+  transform: scale(1.06);
+}
+.pl-vp-play-badge .icon {
+  width: 26px;
+  height: 26px;
+  margin-inline-start: 3px;
+}
+.pl-vp-title {
+  max-width: 82%;
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: var(--lh-snug);
+  text-align: center;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.65);
+}
+.pl-vp-overlay:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.8);
+  outline-offset: -4px;
+}
+
+@media (max-width: 560px) {
+  .pl-vp-skip,
+  .pl-vp-time {
+    display: none;
+  }
+  .pl-vp-controls {
+    padding-inline: 0.3rem;
+  }
+}
+
+/* ---- Reduced motion for everything above -------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .skel-reveal-skeleton,
+  .skel-reveal-content,
+  .card-skel,
+  .post-card-media[data-card-skel] img,
+  .site-banner,
+  .notif-badge-dot,
+  .notif-badge {
+    transition-duration: 0.01ms !important;
+  }
+  .skel-reveal-pulse,
+  .skel-pulse,
+  .card-skel-pulse,
+  .post-card.is-skeleton .skel-pulse,
+  .notif-bell.is-ringing .notif-bell-icon,
+  .notif-bell.is-popping .notif-badge,
+  .notif-bell.is-popping .notif-badge-dot,
+  .post-card.is-arriving {
+    animation: none !important;
+  }
+  .pl-vp-overlay,
+  .pl-vp-play-badge,
+  .pl-vp-controls {
+    transition: none !important;
+  }
+}

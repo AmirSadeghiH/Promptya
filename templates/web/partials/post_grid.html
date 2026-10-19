@@ -22,8 +22,16 @@ it once it is done.
     <article class="post-card" data-post-id="{{ post.id }}">
       <a class="post-card-media {% if post.image or post.video %}has-media{% else %}is-prompt{% endif %}"
          href="{% url 'web:post-detail' post.slug %}"
-         aria-label="{{ post.title }}">
+         aria-label="{{ post.title }}"{% if post.image %} data-card-skel{% endif %}>
          {% if post.image %}
+           {% comment %}
+             Skeleton reveal for the card's media: a pulsing block holds the
+             frame while the bitmap decodes, then blurs out as the image
+             un-blurs and settles. app.js marks the frame `.is-loaded`; the
+             skeleton and the hidden image only exist under `.js`, so a no-JS
+             reader still gets the plain <img>.
+           {% endcomment %}
+           <span class="card-skel" aria-hidden="true"><span class="card-skel-pulse"></span></span>
            <img src="{% if post.image_webp %}{{ post.image_webp }}{% else %}{{ post.image }}{% endif %}"
                 alt="{{ post.title }}"
                 {% seo_image_attrs post.image_width post.image_height priority=forloop.first %}>

@@ -91,7 +91,20 @@
     if (!credits) return;
     state.credits = credits;
 
-    if (balanceEl) balanceEl.textContent = credits.balance;
+    if (balanceEl) {
+      var previous = balanceEl.textContent;
+      balanceEl.textContent = credits.balance;
+      // The wallet is a live ledger; a number that silently changes is easy to
+      // miss. Skip the very first paint ("" → balance) so a fresh load is still.
+      if (previous && previous !== String(credits.balance)) {
+        balanceEl.classList.remove("is-bumped");
+        // A forced reflow, not a rAF: the class has to be re-added after the
+        // browser has seen it removed or the animation never restarts, and a
+        // frame callback is throttled in a background tab.
+        void balanceEl.offsetWidth;
+        balanceEl.classList.add("is-bumped");
+      }
+    }
     if (costEl) costEl.textContent = credits.cost;
     if (submitCostEl) {
       submitCostEl.innerHTML = credits.cost + " " + t("studio_credits_unit");
@@ -120,10 +133,43 @@
 
   /* ---------------- Canvas ---------------- */
 
+  /* The installed VibeFarsi component (components/backgrounds/flicker.tsx): a
+     cell grid where every cell pulses on its own schedule, masked to a soft
+     ellipse so the edges dissolve into the plate. It is re-created here in
+     plain DOM because this page is server-rendered vanilla JS, not React — the
+     geometry and the stagger are the component's own, not an approximation.
+
+     Each cell keeps its timing in CSS custom properties (--vf-dur/--vf-delay)
+     so the whole loop lives in the stylesheet and the 72 nodes carry no
+     per-frame JavaScript.
+
+     cols*rows matches the component's defaults (12×6). The grid's cell colour
+     is a theme token, so dark and light each get a grid that reads against
+     their own surface. */
+  var FLICKER_COLS = 12;
+  var FLICKER_ROWS = 6;
+
+  function flickerGrid() {
+    var grid = el("div", "vf-flicker");
+    grid.setAttribute("aria-hidden", "true");
+    var cells = document.createDocumentFragment();
+    var total = FLICKER_COLS * FLICKER_ROWS;
+    for (var i = 0; i < total; i += 1) {
+      var cell = document.createElement("span");
+      // 1.6s…3.4s pulse, each cell offset into the cycle by a negative delay,
+      // exactly as the component computes it from the cell index.
+      cell.style.setProperty("--vf-dur", (1.6 + ((i * 13) % 7) * 0.3).toFixed(2) + "s");
+      cell.style.setProperty("--vf-delay", (((i * 37) % 24) * -0.1).toFixed(2) + "s");
+      cells.appendChild(cell);
+    }
+    grid.appendChild(cells);
+    return grid;
+  }
+
   function latentPlate(promptText) {
     var wrap = el("div", "studio-latent");
-    var plate = el("div", "studio-latent-plate");
-    plate.appendChild(el("span", "studio-latent-sweep"));
+    var plate = el("div", "studio-latent-plate" + (promptText ? " is-generating" : ""));
+    plate.appendChild(flickerGrid());
     if (promptText) plate.appendChild(el("p", "studio-latent-prompt", promptText));
     wrap.appendChild(plate);
 
@@ -138,19 +184,41 @@
     return wrap;
   }
 
-  function resultCard(generation, hero) {
-    var card = el("article", "generation-card" + (hero ? " generation-card-hero" : ""));
+  /* `entering` is what sets a freshly-arrived result apart from a card being
+     re-rendered by boot or by a language switch: only the former animates in. */
+  function resultCard(generation, hero, entering) {
+    var card = el(
+      "article",
+      "generation-card" + (hero ? " generation-card-hero" : "") + (entering ? " is-arriving" : "")
+    );
     card.dataset.id = generation.id;
 
     var frame = el("div", "generation-frame");
-    var img = el("img");
+    var img = el("img", "generation-img");
     img.src = generation.image;
     img.alt = generation.prompt;
     img.loading = "lazy";
     img.decoding = "async";
+    /* The provider hands back a finished image, but dropping it in at full
+       contrast reads as a flash. It settles out of a blur instead. The listener
+       is attached before the src is fetched from cache; `complete` covers the
+       case where the bitmap was already decoded before this node existed. */
+    var develop = function () {
+      img.classList.add("is-loaded");
+      frame.classList.add("is-developed");
+    };
+    img.addEventListener("load", develop, { once: true });
+    img.addEventListener("error", develop, { once: true });
     frame.appendChild(img);
     frame.appendChild(el("span", "generation-status is-ready", t("studio_ready")));
     card.appendChild(frame);
+    if (img.complete) {
+      // Decoded before this node existed, so no `load` will fire. The timeout
+      // is the fallback for a frame callback that is throttled in a tab the
+      // reader has not looked at yet.
+      requestAnimationFrame(develop);
+      window.setTimeout(develop, 80);
+    }
 
     var body = el("div", "generation-body");
     var prompt = el("p", "generation-prompt", generation.prompt);
@@ -204,11 +272,11 @@
     return card;
   }
 
-  function renderCanvas(generation) {
+  function paintCanvas(generation) {
     if (!canvas) return;
     canvas.textContent = "";
     if (generation && generation.status === "ready" && generation.image) {
-      canvas.appendChild(resultCard(generation, true));
+      canvas.appendChild(resultCard(generation, true, true));
     } else if (generation && generation.status === "failed") {
       canvas.appendChild(failedCard(generation));
     } else {
@@ -216,11 +284,37 @@
     }
   }
 
+  /* When a result lands, the flicker plate is allowed to finish its exit before
+     the image is mounted — the two never occupy the canvas at once, and the
+     hand-off reads as the photo developing out of the plate rather than the
+     plate being yanked away. `reveal` is false for boot and language switches,
+     where there is nothing in flight to hand over from. */
+  function renderCanvas(generation, reveal) {
+    if (!canvas) return;
+    var plate = canvas.querySelector(".studio-latent");
+    if (!reveal || !plate) {
+      paintCanvas(generation);
+      return;
+    }
+
+    var swapped = false;
+    var swap = function () {
+      if (swapped) return;
+      swapped = true;
+      paintCanvas(generation);
+    };
+    plate.classList.add("is-leaving");
+    plate.addEventListener("animationend", swap, { once: true });
+    // A reduced-motion client never runs the keyframes, so the timer is what
+    // guarantees the result still appears.
+    window.setTimeout(swap, 260);
+  }
+
   /* ---------------- My generations shelf ---------------- */
 
-  function generationNode(generation) {
+  function generationNode(generation, entering) {
     return generation.status === "ready" && generation.image
-      ? resultCard(generation, false)
+      ? resultCard(generation, false, entering)
       : failedCard(generation);
   }
 
@@ -240,7 +334,7 @@
     if (!grid) return;
     var empty = grid.querySelector(".studio-empty");
     if (empty) empty.remove();
-    grid.insertBefore(generationNode(generation), grid.firstChild);
+    grid.insertBefore(generationNode(generation, true), grid.firstChild);
   }
 
   /* ---------------- Prompt input ---------------- */
@@ -373,7 +467,7 @@
     if (body && body.credits) renderCredits(body.credits);
 
     if (status === 201 && body.generation) {
-      renderCanvas(body.generation);
+      renderCanvas(body.generation, true);
       prependGeneration(body.generation);
       state.generations.unshift(body.generation);
       clearReference();

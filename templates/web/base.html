@@ -135,6 +135,10 @@
         theme = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
       }
       document.documentElement.setAttribute("data-theme", theme);
+      /* Enables the progressive-enhancement styles (skeleton loaders, media
+         reveals) only when scripts run, so a no-JS reader sees the finished
+         content rather than a permanently hidden layer. */
+      document.documentElement.classList.add("js");
       var meta = document.querySelector('meta[name="theme-color"]');
       if (meta) meta.setAttribute("content", theme === "light" ? "#f6f6f9" : "#0a0a0f");
     })();
@@ -156,6 +160,8 @@
   <a class="skip-link" href="#main">{{ i18n.skip_to_content }}</a>
 
 {% if not standalone %}
+  {% include "web/partials/banner.html" %}
+
   <!-- ===== Top bar ===== -->
   <header class="topbar">
     <button id="menu-btn" class="hamburger" type="button"
@@ -197,9 +203,24 @@
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           <span data-i18n="create">{{ i18n.create }}</span>
         </a>
-        <a class="icon-btn has-badge {% if unread_notifications %}show-badge{% endif %}" href="{% url 'web:notifications' %}" aria-label="{{ i18n.notifications }}">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
-          <span class="badge-dot" data-count="{{ unread_notifications }}" aria-hidden="true"></span>
+        {% comment %}
+          Notification bell — VibeFarsi's `notification-badge` recreated without
+          React. The real unread count rides in the badge (99+ above that), the
+          badge slides in diagonally out of the icon and the bell gives a short
+          ring. app.js repeats that pulse every 3 seconds while anything is
+          unread and stops once "Mark all as read" clears the count.
+        {% endcomment %}
+        <a class="icon-btn notif-bell {% if unread_notifications %}show-badge{% endif %}"
+           href="{% url 'web:notifications' %}" data-notif-bell
+           data-unread="{{ unread_notifications }}"
+           data-label="{{ i18n.notifications }}"
+           aria-label="{{ i18n.notifications }}{% if unread_notifications %} ({{ unread_notifications }}){% endif %}">
+          <span class="notif-bell-icon" data-notif-ring>
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          </span>
+          <span class="notif-badge" aria-hidden="true">
+            <span class="notif-badge-dot" data-notif-count>{{ unread_notifications }}</span>
+          </span>
         </a>
         <a class="topbar-avatar-link" href="{% url 'web:profile' user.username %}" aria-label="{{ i18n.profile }}">
           {% include "web/partials/avatar.html" with url=user.profile_picture name=user.username cls="avatar" %}
@@ -520,7 +541,7 @@
           <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="19" cy="12" r="1.75"/></svg>
         </span>
         <span class="sr-only" data-i18n="dock_more">{{ i18n.dock_more }}</span>
-        <span class="dock-badge" data-count="{{ unread_notifications }}" aria-hidden="true"></span>
+        <span class="dock-badge" data-count="{{ unread_notifications }}" aria-hidden="true">{{ unread_notifications }}</span>
       </button>
     </nav>
   </div>

@@ -122,6 +122,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'web.context_processors.ui_prefs',
+                'web.context_processors.site_banner',
                 'web.context_processors.seo_prefs',
             ],
         },

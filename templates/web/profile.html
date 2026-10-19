@@ -4,6 +4,34 @@
 {% block content %}
 {% if crumbs %}{% seo_breadcrumbs crumbs %}{% endif %}
 
+{% comment %}
+  Skeleton reveal (VibeFarsi `skeleton-reveal`), recreated in plain HTML/CSS.
+  Both layers share one grid cell, so nothing shifts: the pulsing skeleton is
+  shown while the avatar decodes, then it blurs out as the real header un-blurs
+  and settles up by a few pixels. app.js reveals it once the image is ready,
+  with a short floor so the transition is perceptible and a 2s ceiling so a
+  slow image can never trap the page behind a placeholder. No JavaScript means
+  the class never appears and the header renders normally.
+{% endcomment %}
+<div class="skel-reveal skel-profile" data-skeleton-reveal data-loading="true" aria-busy="true">
+  <div class="skel-reveal-skeleton" aria-hidden="true">
+    <div class="skel-reveal-pulse">
+      <div class="profile-head profile-head-skeleton">
+        <span class="skel-block skel-avatar"></span>
+        <div class="profile-info">
+          <span class="skel-block skel-line" style="--skel-w: 34%; --skel-h: 26px"></span>
+          <span class="skel-block skel-line" style="--skel-w: 22%"></span>
+          <span class="skel-block skel-line" style="--skel-w: 56%"></span>
+          <div class="profile-stats">
+            <span class="skel-block skel-line" style="--skel-w: 74px"></span>
+            <span class="skel-block skel-line" style="--skel-w: 86px"></span>
+            <span class="skel-block skel-line" style="--skel-w: 82px"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+<div class="skel-reveal-content" inert>
 <section class="profile-head">
   {% include "web/partials/avatar.html" with url=profile_user.profile_picture name=profile_user.display_name cls="profile-avatar" %}
   {% if user.is_authenticated and user.username == profile_user.username %}
@@ -44,6 +72,8 @@
     </div>
   {% endif %}
 </section>
+</div>
+</div>
 {% if is_blocked %}
   <p class="muted blocked-note">{{ i18n.blocked_note }}</p>
 {% endif %}

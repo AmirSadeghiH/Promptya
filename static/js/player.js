@@ -25,6 +25,11 @@
       player_pip: "Picture in picture",
       player_speed: "Playback speed",
       player_normal: "Normal",
+      player_of: "of",
+      player_video: "Video",
+      player_back10: "Back 10 seconds",
+      player_forward10: "Forward 10 seconds",
+      player_captions: "Subtitles",
       player_error: "This media could not be loaded.",
     },
     fa: {
@@ -38,6 +43,11 @@
       player_pip: "تصویر در تصویر",
       player_speed: "سرعت پخش",
       player_normal: "معمولی",
+      player_of: "از",
+      player_video: "ویدئو",
+      player_back10: "۱۰ ثانیه عقب",
+      player_forward10: "۱۰ ثانیه جلو",
+      player_captions: "زیرنویس",
       player_error: "بارگیری این رسانه ممکن نشد.",
     },
   };
@@ -62,6 +72,28 @@
     return m + ":" + String(s).padStart(2, "0");
   }
 
+  var FA_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
+
+  function isFarsi() {
+    return document.documentElement.getAttribute("lang") === "fa";
+  }
+
+  /* VibeFarsi shows Persian digits in the player when the page is Persian.
+     The timeline itself stays LTR: time flows left→right in every language. */
+  function faDigits(text) {
+    return String(text).replace(/\d/g, function (d) { return FA_DIGITS[Number(d)]; });
+  }
+
+  function fmtLocal(seconds) {
+    var text = fmtTime(seconds);
+    return isFarsi() ? faDigits(text) : text;
+  }
+
+  function faRate(rate) {
+    var text = String(rate);
+    return (isFarsi() ? faDigits(text).replace(".", "٫") : text) + "×";
+  }
+
   var ICON = {
     play: '<path d="M8 5.5v13l11-6.5z"/>',
     pause: '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>',
@@ -75,6 +107,13 @@
     exitscreen:
       '<path d="M9 4v5H4M15 4v5h5M15 20v-5h5M9 20v-5H4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
     pip: '<path d="M3 5h18v14H3z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 12h7v6h-7z" fill="currentColor"/>',
+    /* Lucide rotate-ccw / rotate-cw, used for the ±10 s transport buttons. */
+    back10:
+      '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 3v5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+    forward10:
+      '<path d="M21 12a9 9 0 1 1-9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 3v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+    captions:
+      '<rect x="3" y="4.5" width="18" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 11h4M13 11h4M7 15h3M12 15h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   };
 
   function icon(path, filled) {
@@ -432,6 +471,340 @@
     return root;
   }
 
+  /* -------------------------------------------------- video (VibeFarsi design)
+     Native <video>, custom chrome. The timeline and transport row are forced
+     LTR: media progress follows time, not the direction of the text around it
+     (the Material bidi rule). Only the labels are translated, and they use
+     Persian digits on the Farsi site. */
+  function buildVideoControls(media, wrapper) {
+    var root = el("div", "pl-vp-controls");
+
+    var chapters = [];
+    try {
+      chapters = JSON.parse(media.dataset.chapters || "[]");
+    } catch (e) {
+      chapters = [];
+    }
+    chapters = chapters
+      .filter(function (chapter) {
+        return chapter && isFinite(chapter.start) && chapter.title;
+      })
+      .sort(function (a, b) { return a.start - b.start; });
+
+    var rates = [0.75, 1, 1.25, 1.5, 2];
+    var menuHtml = rates
+      .map(function (rate) {
+        return (
+          '<button type="button" role="menuitemradio" data-rate="' + rate + '" aria-checked="' +
+          (rate === 1 ? "true" : "false") +
+          '"><span>' +
+          (rate === 1 ? t("player_normal") : faRate(rate)) +
+          "</span></button>"
+        );
+      })
+      .join("");
+
+    root.innerHTML =
+      (chapters.length ? '<p class="pl-vp-chapter"></p>' : "") +
+      '<div class="pl-vp-timeline" dir="ltr">' +
+        '<div class="pl-vp-track"><div class="pl-vp-buffer"></div><div class="pl-vp-fill"></div></div>' +
+        chapters.map(function () { return '<span class="pl-vp-marker" hidden></span>'; }).join("") +
+        '<input class="pl-vp-range" type="range" min="0" max="0" step="0.1" value="0" aria-label="' +
+          t("player_seek") + '">' +
+      "</div>" +
+      '<div class="pl-vp-row" dir="ltr">' +
+        '<button type="button" class="pl-vp-btn pl-vp-play" aria-label="' + t("player_play") + '">' +
+          icon(ICON.play, true) + "</button>" +
+        '<button type="button" class="pl-vp-btn pl-vp-skip pl-vp-back" aria-label="' + t("player_back10") + '">' +
+          icon(ICON.back10, true) + "</button>" +
+        '<button type="button" class="pl-vp-btn pl-vp-skip pl-vp-forward" aria-label="' + t("player_forward10") + '">' +
+          icon(ICON.forward10, true) + "</button>" +
+        '<button type="button" class="pl-vp-btn pl-vp-mute" aria-label="' + t("player_mute") + '">' +
+          icon(ICON.volume, true) + "</button>" +
+        '<span class="pl-vp-time"><span class="pl-vp-current">0:00</span> / <span class="pl-vp-duration">0:00</span></span>' +
+        '<span class="pl-vp-spacer"></span>' +
+        '<div class="pl-vp-rate">' +
+          '<button type="button" class="pl-vp-rate-btn" aria-haspopup="menu" aria-expanded="false" aria-label="' +
+            t("player_speed") + '">' + faRate(1) + "</button>" +
+          '<div class="pl-vp-menu" role="menu" hidden>' + menuHtml + "</div>" +
+        "</div>" +
+        '<button type="button" class="pl-vp-btn pl-vp-fs" aria-label="' + t("player_fullscreen") + '">' +
+          icon(ICON.fullscreen, true) + "</button>" +
+      "</div>";
+
+    var playBtn = root.querySelector(".pl-vp-play");
+    var backBtn = root.querySelector(".pl-vp-back");
+    var forwardBtn = root.querySelector(".pl-vp-forward");
+    var muteBtn = root.querySelector(".pl-vp-mute");
+    var fsBtn = root.querySelector(".pl-vp-fs");
+    var rateWrap = root.querySelector(".pl-vp-rate");
+    var rateBtn = root.querySelector(".pl-vp-rate-btn");
+    var rateMenu = root.querySelector(".pl-vp-menu");
+    var range = root.querySelector(".pl-vp-range");
+    var fill = root.querySelector(".pl-vp-fill");
+    var buffer = root.querySelector(".pl-vp-buffer");
+    var currentEl = root.querySelector(".pl-vp-current");
+    var durationEl = root.querySelector(".pl-vp-duration");
+    var chapterEl = root.querySelector(".pl-vp-chapter");
+    if (chapterEl && chapters.length) chapterEl.textContent = chapters[0].title;
+
+    function duration() {
+      return isFinite(media.duration) && media.duration > 0 ? media.duration : 0;
+    }
+
+    function chapterAt(time) {
+      var found = null;
+      chapters.forEach(function (chapter) {
+        if (time >= chapter.start) found = chapter;
+      });
+      return found;
+    }
+
+    function paint() {
+      var d = duration();
+      var ratio = d ? Math.min(Math.max(media.currentTime / d, 0), 1) : 0;
+      fill.style.width = (ratio * 100).toFixed(3) + "%";
+      range.max = d || 0;
+      range.value = media.currentTime || 0;
+      range.setAttribute(
+        "aria-valuetext",
+        fmtLocal(media.currentTime) + " " + t("player_of") + " " + fmtLocal(d)
+      );
+      currentEl.textContent = fmtLocal(media.currentTime);
+      durationEl.textContent = fmtLocal(d);
+      if (chapterEl) {
+        var chapter = chapterAt(media.currentTime);
+        chapterEl.textContent = chapter ? chapter.title : "";
+      }
+    }
+
+    function paintBuffer() {
+      var d = duration();
+      if (!d) return;
+      try {
+        var end = media.buffered.end(media.buffered.length - 1);
+        buffer.style.width = Math.min((end / d) * 100, 100).toFixed(2) + "%";
+      } catch (e) {}
+    }
+
+    function paintMarkers() {
+      var d = duration();
+      if (!d) return;
+      var markers = root.querySelectorAll(".pl-vp-marker");
+      chapters.forEach(function (chapter, index) {
+        var marker = markers[index];
+        if (!marker) return;
+        marker.hidden = false;
+        marker.style.left = ((chapter.start / d) * 100).toFixed(3) + "%";
+      });
+    }
+
+    function toggle() {
+      if (media.paused) {
+        var promise = media.play();
+        if (promise && promise.catch) promise.catch(function () {});
+      } else {
+        media.pause();
+      }
+    }
+
+    function seek(time) {
+      var d = duration();
+      media.currentTime = Math.min(Math.max(0, time), d || 0);
+      paint();
+    }
+
+    function skip(delta) {
+      seek((media.currentTime || 0) + delta);
+    }
+
+    function syncPlayIcon() {
+      var paused = media.paused;
+      playBtn.innerHTML = icon(paused ? ICON.play : ICON.pause, true);
+      playBtn.setAttribute("aria-label", t(paused ? "player_play" : "player_pause"));
+    }
+
+    function syncMute() {
+      var silent = media.muted || media.volume === 0;
+      muteBtn.innerHTML = icon(silent ? ICON.muted : ICON.volume, true);
+      muteBtn.setAttribute("aria-label", t(silent ? "player_unmute" : "player_mute"));
+    }
+
+    function syncRate() {
+      rateBtn.textContent = faRate(media.playbackRate || 1);
+      rateMenu.querySelectorAll(".pl-vp-menu button").forEach(function (button) {
+        button.setAttribute(
+          "aria-checked",
+          Number(button.dataset.rate) === media.playbackRate ? "true" : "false"
+        );
+      });
+    }
+
+    function closeRateMenu() {
+      rateMenu.hidden = true;
+      rateBtn.setAttribute("aria-expanded", "false");
+    }
+
+    playBtn.addEventListener("click", toggle);
+    backBtn.addEventListener("click", function () { skip(-10); });
+    forwardBtn.addEventListener("click", function () { skip(10); });
+    muteBtn.addEventListener("click", function () {
+      media.muted = !media.muted;
+      if (!media.muted && media.volume === 0) media.volume = readVolume() || 1;
+      syncMute();
+    });
+
+    range.addEventListener("input", function () {
+      seek(Number(range.value));
+    });
+
+    rateBtn.addEventListener("click", function () {
+      var open = rateMenu.hidden;
+      rateMenu.hidden = !open;
+      rateBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open) {
+        var checked = rateMenu.querySelector('[aria-checked="true"]');
+        if (checked) checked.focus();
+      }
+    });
+    rateMenu.addEventListener("click", function (event) {
+      var button = event.target.closest("[data-rate]");
+      if (!button) return;
+      media.playbackRate = Number(button.dataset.rate);
+      syncRate();
+      closeRateMenu();
+      rateBtn.focus();
+    });
+    document.addEventListener("pointerdown", function (event) {
+      if (rateMenu.hidden) return;
+      if (!event.target.closest(".pl-vp-rate")) closeRateMenu();
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !rateMenu.hidden) {
+        closeRateMenu();
+        rateBtn.focus();
+      }
+    });
+
+    function fullscreenTarget() {
+      return wrapper;
+    }
+    function syncFsIcon() {
+      var active =
+        document.fullscreenElement === fullscreenTarget() || media.webkitDisplayingFullscreen;
+      fsBtn.innerHTML = icon(active ? ICON.exitscreen : ICON.fullscreen, true);
+      fsBtn.setAttribute("aria-label", t("player_fullscreen"));
+    }
+    fsBtn.addEventListener("click", function () {
+      var target = fullscreenTarget();
+      if (document.fullscreenElement) {
+        (document.exitFullscreen || document.webkitExitFullscreen || function () {}).call(document);
+      } else if (target.requestFullscreen) {
+        target.requestFullscreen().catch(function () {});
+      } else if (target.webkitRequestFullscreen) {
+        target.webkitRequestFullscreen();
+      } else if (media.webkitEnterFullscreen) {
+        media.webkitEnterFullscreen();
+      }
+    });
+    document.addEventListener("fullscreenchange", syncFsIcon);
+    media.addEventListener("webkitbeginfullscreen", syncFsIcon);
+    media.addEventListener("webkitendfullscreen", syncFsIcon);
+
+    /* Optional WebVTT tracks: a CC toggle only exists when the markup has one. */
+    var ccBtn = null;
+    if (media.querySelector("track")) {
+      ccBtn = el("button", "pl-vp-btn pl-vp-cc", icon(ICON.captions, true));
+      ccBtn.type = "button";
+      ccBtn.setAttribute("aria-label", t("player_captions"));
+      ccBtn.setAttribute("aria-pressed", "false");
+      rateWrap.parentNode.insertBefore(ccBtn, rateWrap);
+      var captionsOn = false;
+      ccBtn.addEventListener("click", function () {
+        captionsOn = !captionsOn;
+        ccBtn.setAttribute("aria-pressed", captionsOn ? "true" : "false");
+        for (var i = 0; i < media.textTracks.length; i += 1) {
+          media.textTracks[i].mode = captionsOn ? "showing" : "hidden";
+        }
+      });
+    }
+
+    media.addEventListener("play", syncPlayIcon);
+    media.addEventListener("pause", syncPlayIcon);
+    media.addEventListener("ended", function () {
+      syncPlayIcon();
+      paint();
+    });
+    media.addEventListener("timeupdate", function () {
+      paint();
+      paintBuffer();
+    });
+    media.addEventListener("progress", paintBuffer);
+    media.addEventListener("durationchange", function () {
+      paint();
+      paintMarkers();
+    });
+    media.addEventListener("volumechange", syncMute);
+    media.addEventListener("ratechange", syncRate);
+    media.addEventListener("loadedmetadata", function () {
+      /* Adopt the clip's own shape — portrait video must not be force-fitted
+         into a 16:9 box — while the box keeps a 16:9 reservation until then. */
+      var width = media.videoWidth;
+      var height = media.videoHeight;
+      if (width && height) {
+        var ratio = Math.min(Math.max(width / height, 0.42), 2.6);
+        wrapper.style.setProperty("--pl-ratio", ratio.toFixed(4));
+        wrapper.classList.toggle("is-portrait", ratio < 1);
+      }
+      paint();
+      paintBuffer();
+      paintMarkers();
+    });
+
+    /* Keyboard: Space/K toggle, ←/→ ±5 s, M mute, F fullscreen. The range and
+       buttons keep their own native handling. */
+    function onKey(event) {
+      var tag = event.target.tagName;
+      if (tag === "INPUT" && event.key !== "k" && event.key !== "m" && event.key !== "f") return;
+      if (tag === "BUTTON" && (event.key === " " || event.key === "Enter")) return;
+      var key = event.key.toLowerCase();
+      if (event.key === " " || key === "k") toggle();
+      else if (event.key === "ArrowRight") skip(5);
+      else if (event.key === "ArrowLeft") skip(-5);
+      else if (key === "m") {
+        media.muted = !media.muted;
+        if (!media.muted && media.volume === 0) media.volume = readVolume() || 1;
+        syncMute();
+      } else if (key === "f") fsBtn.click();
+      else return;
+      event.preventDefault();
+    }
+    wrapper.addEventListener("keydown", onKey);
+
+    function refreshLabels() {
+      playBtn.setAttribute("aria-label", t(media.paused ? "player_play" : "player_pause"));
+      backBtn.setAttribute("aria-label", t("player_back10"));
+      forwardBtn.setAttribute("aria-label", t("player_forward10"));
+      muteBtn.setAttribute("aria-label", t(media.muted || media.volume === 0 ? "player_unmute" : "player_mute"));
+      range.setAttribute("aria-label", t("player_seek"));
+      rateBtn.setAttribute("aria-label", t("player_speed"));
+      fsBtn.setAttribute("aria-label", t("player_fullscreen"));
+      if (ccBtn) ccBtn.setAttribute("aria-label", t("player_captions"));
+      syncRate();
+      paint();
+    }
+    global.addEventListener("promptya:langchange", refreshLabels);
+
+    media.volume = readVolume();
+    syncPlayIcon();
+    syncMute();
+    syncRate();
+    syncFsIcon();
+    paint();
+
+    return root;
+  }
+
   /* ------------------------------------------------------------- wrappers */
   function addStateOverlays(media, wrapper) {
     var spinner = el("div", "pl-spinner");
@@ -466,29 +839,47 @@
     if (kind === "video") {
       media.setAttribute("playsinline", "");
       media.setAttribute("controlslist", "nodownload noplaybackrate noremoteplayback");
-      media.setAttribute("disablepictureinpicture", ""); // we draw our own PiP
+      media.setAttribute("disablepictureinpicture", "");
       var wrapper = el("div", "pl-wrapper pl-video");
+      wrapper.setAttribute("role", "region");
+      var videoLabel = media.dataset.title || "";
+      wrapper.setAttribute(
+        "aria-label",
+        videoLabel ? t("player_video") + ": " + videoLabel : t("player_video")
+      );
       media.parentNode.insertBefore(wrapper, media);
       wrapper.appendChild(media);
 
-      // Big centre play affordance — decorative; the wrapper handles the click
-      // so a paused clip can be resumed from anywhere on the surface.
-      var overlay = el("div", "pl-overlay", icon(ICON.play, true));
-      overlay.setAttribute("aria-hidden", "true");
+      /* Big centre play affordance while paused. The button covers the frame,
+         so a paused clip can be resumed from anywhere on the surface. */
+      var overlay = el("button", "pl-vp-overlay");
+      overlay.type = "button";
+      overlay.setAttribute("aria-label", t("player_play"));
+      overlay.innerHTML =
+        '<span class="pl-vp-play-badge">' + icon(ICON.play, true) + "</span>" +
+        (videoLabel ? '<span class="pl-vp-title"></span>' : "");
+      var overlayTitle = overlay.querySelector(".pl-vp-title");
+      if (overlayTitle) overlayTitle.textContent = videoLabel;
       wrapper.appendChild(overlay);
-      wrapper.appendChild(buildControls(media, "video"));
+
+      wrapper.appendChild(buildVideoControls(media, wrapper));
       addStateOverlays(media, wrapper);
 
       function setOverlay() {
-        overlay.classList.toggle("is-hidden", !media.paused);
+        overlay.hidden = !media.paused;
       }
       media.addEventListener("play", setOverlay);
       media.addEventListener("pause", setOverlay);
       media.addEventListener("ended", setOverlay);
       setOverlay();
 
+      overlay.addEventListener("click", function () {
+        var promise = media.play();
+        if (promise && promise.catch) promise.catch(function () {});
+      });
+
       wrapper.addEventListener("click", function (e) {
-        if (e.target.closest(".pl-controls")) return;
+        if (e.target.closest(".pl-vp-controls") || e.target.closest(".pl-vp-overlay")) return;
         if (media.paused) {
           var p = media.play();
           if (p && p.catch) p.catch(function () {});
@@ -497,8 +888,8 @@
         }
       });
       wrapper.addEventListener("dblclick", function (e) {
-        if (e.target.closest(".pl-controls")) return;
-        var fs = wrapper.querySelector(".pl-fs");
+        if (e.target.closest(".pl-vp-controls")) return;
+        var fs = wrapper.querySelector(".pl-vp-fs");
         if (fs) fs.click();
       });
 

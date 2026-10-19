@@ -54,6 +54,35 @@ def _with_query(path, request):
     return f"{path}?{query}" if query else path
 
 
+def site_banner(request):
+    """The admin-managed announcement banner, resolved for this language.
+
+    A missing row, a disabled row and an empty message all mean "no banner";
+    the template never has to know which one it was. Persian copy falls back to
+    the English copy so a half-translated announcement still says something.
+    """
+    from core.models import SiteBanner
+
+    banner = SiteBanner.load()
+    if banner is None or not banner.enabled:
+        return {"site_banner": None}
+
+    lang = active_language(request)
+    message = banner.message_fa if lang == "fa" and banner.message_fa else banner.message
+    if not message:
+        return {"site_banner": None}
+
+    label = banner.action_label_fa if lang == "fa" and banner.action_label_fa else banner.action_label
+    return {
+        "site_banner": {
+            "message": message,
+            "action_label": label,
+            "action_url": banner.action_url,
+            "storage_key": banner.storage_key,
+        }
+    }
+
+
 def seo_prefs(request):
     """The site-wide half of the SEO context.
 

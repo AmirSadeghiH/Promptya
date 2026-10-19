@@ -1,0 +1,42 @@
+{% comment %}
+  The announcement banner from VibeFarsi's `banner` block, recreated in the
+  site's own HTML/CSS. It is admin-managed (core.SiteBanner): one line, a brand
+  background, an optional action link and a dismiss button that remembers the
+  choice in localStorage. The storage key changes whenever the announcement is
+  edited, so closing the old banner never hides the next one.
+
+  Dismissal is applied by app.js; without JavaScript the close button simply
+  does nothing and the banner stays readable.
+{% endcomment %}
+{% if site_banner %}
+<div class="site-banner" role="region" aria-label="{{ i18n.announcement }}"
+     data-banner data-banner-key="{{ site_banner.storage_key }}">
+  <p class="site-banner-text">{{ site_banner.message }}</p>
+  {% if site_banner.action_url and site_banner.action_label %}
+    <a class="site-banner-action" href="{{ site_banner.action_url }}">
+      <span>{{ site_banner.action_label }}</span>
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+           aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+    </a>
+  {% endif %}
+  <button class="site-banner-close" type="button" data-banner-close
+          aria-label="{{ i18n.dismiss_banner }}" title="{{ i18n.dismiss_banner }}">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+  </button>
+</div>
+<script>
+  /* Apply a remembered dismissal during parsing, before first paint, so a
+     returning reader never sees the banner flash in and disappear. app.js
+     handles the close button itself. */
+  (function () {
+    try {
+      var banner = document.querySelector("[data-banner]");
+      if (banner && localStorage.getItem("promptya-banner:" + banner.dataset.bannerKey) === "1") {
+        banner.remove();
+      }
+    } catch (e) {}
+  })();
+</script>
+{% endif %}

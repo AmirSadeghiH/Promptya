@@ -1,5 +1,7 @@
 """Core models for cross-cutting concerns like audit logging."""
 
+import hashlib
+
 from django.conf import settings
 from django.db import models
 
@@ -158,6 +160,93 @@ class AuditLog(models.Model):
         elif self.target_report:
             target = f" -> Report({self.target_report.pk})"
         return f"{actor}: {self.action}{target}"
+
+
+class SiteBanner(models.Model):
+    """The one announcement banner above the site header.
+
+    A singleton on purpose: the site has exactly one header, so it has exactly
+    one announcement. Editors turn it on and off from the admin instead of a
+    deploy, and can write both language versions because the site is bilingual.
+    An empty Persian field falls back to the English copy rather than rendering
+    a blank banner to a Persian reader.
+    """
+
+    enabled = models.BooleanField(
+        default=False,
+        help_text="Show the banner above the header on every page.",
+    )
+    message = models.CharField(
+        max_length=240,
+        blank=True,
+        help_text="Announcement text (English).",
+    )
+    message_fa = models.CharField(
+        max_length=240,
+        blank=True,
+        help_text="Announcement text (Persian). Falls back to English when empty.",
+    )
+    action_label = models.CharField(
+        max_length=60,
+        blank=True,
+        help_text="Text of the action link (English). Leave empty for no link.",
+    )
+    action_label_fa = models.CharField(
+        max_length=60,
+        blank=True,
+        help_text="Text of the action link (Persian). Falls back to English when empty.",
+    )
+    action_url = models.CharField(
+        max_length=500,
+        blank=True,
+        help_text="Where the action link goes (a path or a full URL).",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Site banner"
+        verbose_name_plural = "Site banner"
+
+    def save(self, *args, **kwargs):
+        # One row, always. The admin also refuses to add a second one, but the
+        # model enforces it so a shell script or fixture cannot create a
+        # second banner that nothing would ever render.
+        self.pk = 1
+        # A fresh instance with pk=1 would otherwise INSERT and collide with
+        # the existing row (`QuerySet.create()` even passes force_insert). When
+        # the row already exists, turn the write into an UPDATE; when it does
+        # not, Django's normal insert path applies.
+        if type(self).objects.filter(pk=1).exists():
+            self._state.adding = False
+            kwargs.pop("force_insert", None)
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def load(cls):
+        return cls.objects.filter(pk=1).first()
+
+    @property
+    def storage_key(self):
+        """Dismissal key that changes whenever the announcement changes.
+
+        A visitor who closed the old banner should still see the next one, so
+        the key carries the last edit time.
+        """
+        payload = "|".join(
+            (
+                self.message,
+                self.message_fa,
+                self.action_label,
+                self.action_label_fa,
+                self.action_url,
+            )
+        )
+        digest = hashlib.sha1(payload.encode("utf-8")).hexdigest()[:12]
+        return f"promptya-banner-{digest}"
+
+    def __str__(self):
+        state = "on" if self.enabled else "off"
+        return f"Site banner ({state}): {self.message[:60]}"
 
 
 def log_admin_action(
