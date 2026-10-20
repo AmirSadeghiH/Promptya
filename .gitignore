@@ -107,7 +107,8 @@ venv.bak/
 
 # mkdocs documentation 
 /site 
-
+.tmp_ian_skill/
+.screens
 # mypy 
 .mypy_cache/ 
 
