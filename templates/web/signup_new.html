@@ -3,9 +3,24 @@
 {% block title %}{% trans "Sign up" %} · Promptya{% endblock %}
 
 {% block auth_content %}
+  {% comment %}
+    The "signup-card" block from the VibeFarsi registry, rebuilt in this
+    project's own markup and tokens:
+
+      · a card shell — title, one-line subtitle, the fields, one full-width
+        submit, and the sign-in link underneath;
+      · a field stack — label, control, hint, 16px apart;
+      · a password field that carries its own strength meter;
+      · the terms checkbox that gates the submit.
+
+    The checkbox is a real <input type="checkbox">, so the browser blocks
+    the submit on its own when the box is unticked and the form still posts
+    without JavaScript. The gate the registry component draws (a dimmed
+    submit until the box is ticked) is added by auth.js.
+  {% endcomment %}
   <header class="auth-card-head">
-    <h1 id="auth-title" class="auth-title" data-i18n="create_account">{% trans "Create your account" %}</h1>
-    <p class="auth-subtitle" data-i18n="signup_tagline">{% trans "Join the community of prompt creators." %}</p>
+    <h1 id="auth-title" class="auth-title" data-i18n="create_account">{{ i18n.create_account }}</h1>
+    <p class="auth-subtitle" data-i18n="signup_tagline">{{ i18n.signup_tagline }}</p>
   </header>
 
   {% if error %}
@@ -20,29 +35,30 @@
     {% if ref %}<input type="hidden" name="ref" value="{{ ref }}">{% endif %}
 
     <div class="field">
-      <label class="field-label" for="signup-username" data-i18n="username">{% trans "Username" %}</label>
+      <label class="field-label" for="signup-username" data-i18n="username">{{ i18n.username }}</label>
       <div class="field-wrapper">
         <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
         <input id="signup-username" class="field-input" type="text" name="username" required
                minlength="3" maxlength="150" autocomplete="username" autocapitalize="none" spellcheck="false"
                aria-describedby="signup-username-hint">
       </div>
-      <span id="signup-username-hint" class="field-hint" data-i18n="username_hint">{% trans "3–150 chars: letters, numbers and _ . + - @" %}</span>
+      <span id="signup-username-hint" class="field-hint" data-i18n="username_hint">{{ i18n.username_hint }}</span>
     </div>
 
     <div class="field">
-      <label class="field-label" for="signup-email" data-i18n="email">{% trans "Email" %}</label>
+      <label class="field-label" for="signup-email" data-i18n="email">{{ i18n.email }}</label>
       <div class="field-wrapper">
         <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
-        <input id="signup-email" class="field-input" type="email" name="email" required
+        <input id="signup-email" class="field-input" type="email" name="email" required dir="ltr"
                autocomplete="email" autocapitalize="none" spellcheck="false" inputmode="email"
+               placeholder="{{ i18n.signup_email_placeholder }}"
                aria-describedby="signup-email-hint">
       </div>
-      <span id="signup-email-hint" class="field-hint" data-i18n="email_hint">{% trans "We'll send a 6-digit verification code to this address." %}</span>
+      <span id="signup-email-hint" class="field-hint" data-i18n="email_hint">{{ i18n.email_hint }}</span>
     </div>
 
     <div class="field">
-      <label class="field-label" for="signup-password" data-i18n="password">{% trans "Password" %}</label>
+      <label class="field-label" for="signup-password" data-i18n="password">{{ i18n.password }}</label>
       <div class="field-wrapper">
         <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
         <input id="signup-password" class="field-input has-toggle" type="password" name="password" required
@@ -52,21 +68,44 @@
           <svg class="icon toggle-hide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M1 1l22 22"/></svg>
         </button>
       </div>
-      <div class="password-strength" data-level="0" aria-hidden="true">
+      <div class="password-strength" data-level="0" aria-live="polite">
         <div class="strength-bars"><span></span><span></span><span></span><span></span></div>
         <span class="strength-label"></span>
       </div>
-      <span id="signup-password-hint" class="field-hint" data-i18n="password_min_hint">{% trans "At least 8 characters." %}</span>
+      <span id="signup-password-hint" class="field-hint" data-i18n="password_min_hint">{{ i18n.password_min_hint }}</span>
     </div>
 
-    <button type="submit" class="btn btn-primary btn-lg auth-submit">
-      <span class="auth-submit-label" data-i18n="create_account_btn">{% trans "Create account" %}</span>
+    <div class="field">
+      <label class="vf-check" for="signup-terms">
+        <input type="checkbox" id="signup-terms" name="terms" value="1" class="vf-check-input" required>
+        <span class="vf-check-box" aria-hidden="true">
+          <svg class="vf-check-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>
+        </span>
+        <span class="vf-check-label">
+          <span data-i18n="signup_terms_prefix">{{ i18n.signup_terms_prefix }}</span>
+          <a class="vf-check-link" href="#signup-rules" data-auth-rules-toggle data-i18n="signup_terms_link">{{ i18n.signup_terms_link }}</a>
+        </span>
+      </label>
+      <details class="vf-rules" id="signup-rules">
+        <summary data-i18n="signup_rules_title">{{ i18n.signup_rules_title }}</summary>
+        <ul>
+          <li data-i18n="signup_rule_1">{{ i18n.signup_rule_1 }}</li>
+          <li data-i18n="signup_rule_2">{{ i18n.signup_rule_2 }}</li>
+          <li data-i18n="signup_rule_3">{{ i18n.signup_rule_3 }}</li>
+          <li data-i18n="signup_rule_4">{{ i18n.signup_rule_4 }}</li>
+        </ul>
+      </details>
+      <span class="field-error vf-check-error" id="signup-terms-error" role="alert" hidden data-i18n="signup_terms_error">{{ i18n.signup_terms_error }}</span>
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-lg auth-submit" data-requires-terms="signup-terms">
+      <span class="auth-submit-label" data-i18n="create_account_btn">{{ i18n.create_account_btn }}</span>
       <span class="auth-spinner" aria-hidden="true"></span>
     </button>
   </form>
 
   <p class="auth-switch">
-    <span data-i18n="have_account">{% trans "Already have an account?" %}</span>
-    <a class="auth-link" href="{% url 'login' %}" data-i18n="login">{% trans "Log in" %}</a>
+    <span data-i18n="have_account">{{ i18n.have_account }}</span>
+    <a class="auth-link" href="{% url 'login' %}" data-i18n="login">{{ i18n.login }}</a>
   </p>
 {% endblock %}

@@ -93,21 +93,23 @@
   padding: var(--sp-6) 0;
 }
 
-/* The card. app.css defines a generic .auth-card; these rules win by order. */
+/* The card. app.css defines a generic .auth-card; these rules win by order.
+   The geometry follows the VibeFarsi "signup-card" block: max-w-sm, p-6,
+   rounded-2xl, one border and a soft shadow. */
 .auth-body .auth-card {
   width: 100%;
-  max-width: 440px;
+  max-width: 24rem; /* max-w-sm */
   margin: 0;
-  padding: var(--sp-8);
+  padding: var(--sp-6); /* p-6 */
   display: flex;
   flex-direction: column;
-  gap: var(--sp-5);
+  gap: var(--sp-6); /* mt-6 between the head, the fields and the footer link */
   background: color-mix(in srgb, var(--bg-card) 90%, transparent);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg); /* rounded-2xl */
+  box-shadow: var(--shadow-2);
 }
 
 .auth-card-head {
@@ -148,10 +150,10 @@
   margin-top: 0.15rem;
 }
 
-/* Form */
+/* Form — the field stack of the signup-card: space-y-4. */
 .auth-body .auth-form {
   max-width: none;
-  gap: var(--sp-5);
+  gap: var(--sp-4);
 }
 .field {
   display: flex;
@@ -263,11 +265,13 @@
   display: block;
 }
 
-/* Password strength: four bars, coloured by the level the script sets. */
+/* Password strength: the VibeFarsi PasswordInput meter — a row of four
+   bars, coloured by the level the script sets, with the level named
+   underneath. */
 .password-strength {
   display: flex;
-  align-items: center;
-  gap: 0.7rem;
+  flex-direction: column;
+  gap: 0.3rem;
   margin-top: 0.1rem;
   --strength-color: var(--text-muted);
 }
@@ -276,12 +280,11 @@
 .password-strength[data-level="3"] { --strength-color: var(--success); }
 .password-strength[data-level="4"] { --strength-color: var(--accent-text); }
 .strength-bars {
-  flex: 1;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.3rem;
+  display: flex;
+  gap: 0.25rem;
 }
 .strength-bars span {
+  flex: 1;
   height: 4px;
   border-radius: var(--radius-pill);
   background: var(--border-strong);
@@ -291,19 +294,165 @@
   background: var(--strength-color);
 }
 .strength-label {
-  min-width: 3.6rem;
-  text-align: end;
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--strength-color);
+  font-size: 11px; /* text-[11px] */
+  line-height: var(--lh-snug);
+  color: var(--text-muted);
 }
+
+/* ==========================================================================
+   The VibeFarsi "Checkbox" component, as the signup-card uses it.
+
+   The registry renders a <button role="checkbox">. A real <input> is used
+   here instead: it participates in form validation (so the browser blocks
+   an unticked box on its own), it survives without JavaScript, and it is
+   reachable by every assistive technology without a bespoke ARIA contract.
+   The visual box is drawn by the sibling span.
+   ========================================================================== */
+.vf-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem; /* gap-2.5 */
+  font-size: var(--fs-base);
+  line-height: 1.25rem;
+  cursor: pointer;
+}
+
+.vf-check-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.vf-check-box {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin-top: 0.2rem; /* mt-0.5 */
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--bg-elevated);
+  color: var(--accent-contrast);
+  transition:
+    background var(--dur-2) var(--ease),
+    border-color var(--dur-2) var(--ease);
+}
+
+.vf-check-mark {
+  width: 12px;
+  height: 12px;
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity var(--dur-2) var(--ease),
+    transform var(--dur-2) var(--ease);
+}
+
+.vf-check-input:checked + .vf-check-box {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.vf-check-input:checked + .vf-check-box .vf-check-mark {
+  opacity: 1;
+  transform: scale(1);
+}
+.vf-check-input:focus-visible + .vf-check-box {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.vf-check-label {
+  line-height: 1.25rem;
+}
+.vf-check-link {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color var(--dur-2) var(--ease);
+}
+.vf-check-link:hover {
+  color: var(--accent-text);
+}
+.vf-check-error {
+  display: block;
+}
+
+
+/* The community rules the terms checkbox points at. A <details> keeps the
+   card compact and needs no JavaScript to open. */
+.vf-rules {
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-snug);
+  color: var(--text-secondary);
+}
+.vf-rules summary {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--text);
+  list-style: none;
+}
+.vf-rules summary::-webkit-details-marker {
+  display: none;
+}
+.vf-rules summary::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 0.42rem;
+  height: 0.42rem;
+  margin-inline-end: 0.45rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform var(--dur-2) var(--ease);
+}
+.vf-rules[open] summary::before {
+  transform: rotate(45deg);
+}
+html[dir="rtl"] .vf-rules summary::before {
+  transform: rotate(45deg);
+}
+html[dir="rtl"] .vf-rules[open] summary::before {
+  transform: rotate(-45deg);
+}
+.vf-rules ul {
+  margin: 0.5rem 0 0;
+  padding-inline-start: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.vf-rules li {
+  list-style: disc;
+}
+
 
 /* Submit */
 .auth-submit {
   position: relative;
   width: 100%;
   min-height: 52px;
+  margin-top: var(--sp-2); /* the card's mt-6, on top of the field gap */
   font-size: var(--fs-md);
+}
+/* The signup-card draws its submit as disabled until the terms box is
+   ticked. aria-disabled keeps the button focusable and lets the browser
+   report why, instead of a dead control. */
+.auth-submit[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 .auth-submit-label {
   transition: opacity var(--dur-2) var(--ease);
@@ -344,12 +493,18 @@
 .auth-switch {
   margin: 0;
   text-align: center;
-  font-size: var(--fs-base);
-  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
 }
 .auth-link {
-  color: var(--accent-text);
+  color: var(--text);
   font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color var(--dur-2) var(--ease);
+}
+.auth-link:hover {
+  color: var(--accent-text);
 }
 
 /* Verification page */
@@ -420,7 +575,7 @@
 
 @media (min-width: 1024px) {
   .auth-body .auth-card {
-    padding: var(--sp-9);
+    padding: var(--sp-7);
   }
   .auth-body .auth-card .auth-title {
     font-size: var(--fs-3xl);

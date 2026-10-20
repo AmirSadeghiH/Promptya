@@ -34,6 +34,7 @@
      26  Responsive
      27  Home hero ("motion graphic")
      28  Touch targets (pointer: coarse)
+     29  Retro grid background
    ========================================================================== */
 
 
@@ -193,6 +194,10 @@
   --danger-soft-border: rgba(239, 68, 68, 0.45);
   --danger-text: #fca5a5;
   --verified-check: #ffffff;
+  /* The retro-grid floor (VibeFarsi "retro-grid"): 1px lines at 14% of the
+     text colour, so the grid reads against this canvas and not the other
+     theme's. */
+  --grid-line: rgba(243, 243, 247, 0.14);
 
   color-scheme: dark;
 }
@@ -264,6 +269,8 @@
   --danger-soft-border: rgba(220, 38, 38, 0.35);
   --danger-text: #b91c1c;
   --verified-check: #ffffff;
+  /* Same 14%, against the light canvas. */
+  --grid-line: rgba(23, 23, 31, 0.13);
 
   color-scheme: light;
 }
@@ -3159,10 +3166,288 @@ details.post-action-menu[open] > .action-trigger {
   border-color: var(--border-strong);
   box-shadow: var(--shadow-1);
 }
-.studio-field textarea {
-  min-height: 132px;
+/* ---- Prompt input (VibeFarsi "prompt-input") ---------------------------
+   An auto-growing textarea over a toolbar: attachments and the model on the
+   inline-start, the send button on the inline-end. The send button sits at
+   the inline-end (left in RTL) like every Persian chat app. */
+.vf-prompt {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-top: var(--sp-4);
+  padding: var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  transition: border-color var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease);
+}
+.vf-prompt:focus-within {
+  border-color: var(--border-strong);
+  box-shadow: 0 0 0 3px var(--prompt-glow);
+}
+.vf-prompt > textarea {
+  display: block;
+  width: 100%;
+  /* Two lines, not one: a long prompt placeholder wraps on a narrow column
+     and a one-line floor would let the toolbar below clip it. */
+  min-height: calc(2 * var(--fs-lg) * var(--lh-relaxed));
+  max-height: 200px;
+  overflow-y: auto;
+  resize: none;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
   font-size: var(--fs-lg);
   line-height: var(--lh-relaxed);
+  outline: none;
+}
+.vf-prompt > textarea::placeholder {
+  color: var(--text-muted);
+  opacity: 0.7;
+}
+
+.vf-prompt-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: 32px;
+}
+.vf-prompt-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.vf-prompt-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.vf-prompt-tool {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background var(--dur-2) var(--ease), color var(--dur-2) var(--ease);
+}
+.vf-prompt-tool:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.vf-prompt-tool .icon {
+  width: 16px;
+  height: 16px;
+}
+/* The model chip is a label, not a picker: one model is configured site-wide,
+   so a chevron would promise a choice that does not exist. */
+.vf-prompt-model {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 32px;
+  max-width: 11rem;
+  padding: 0 0.55rem;
+  border-radius: var(--radius-sm);
+  background: var(--subtle-fill);
+  color: var(--text-secondary);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vf-prompt-model .icon {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  color: var(--accent-text);
+}
+.vf-prompt-model span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vf-prompt-count {
+  padding-inline-start: var(--sp-1);
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.vf-prompt-count.is-over {
+  color: var(--danger-text);
+  font-weight: 700;
+}
+.vf-prompt-cost {
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.vf-prompt-send {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  cursor: pointer;
+  box-shadow: var(--shadow-accent);
+  transition: opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease),
+    background var(--dur-2) var(--ease);
+}
+/* While a generation is in flight the arrow gives way to a spinner. */
+.vf-prompt-send.is-loading {
+  pointer-events: none;
+}
+.vf-prompt-send.is-loading .vf-prompt-send-icon {
+  visibility: hidden;
+}
+.vf-prompt-send.is-loading::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 14px;
+  height: 14px;
+  margin: auto;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  animation: pl-spin 0.7s linear infinite;
+}
+.vf-prompt-send:hover {
+  background: var(--accent-hover);
+  opacity: 0.9;
+}
+.vf-prompt-send:active {
+  transform: scale(0.94);
+}
+.vf-prompt-send[disabled] {
+  cursor: not-allowed;
+  opacity: 0.4;
+  box-shadow: none;
+}
+.vf-prompt-send-icon {
+  display: grid;
+  place-items: center;
+}
+.vf-prompt-send-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* The optional reference image is a chip inside the box: a thumbnail, the
+   file name and a remove button. The picker is the paperclip in the toolbar
+   and the whole box is a drop target. */
+.vf-prompt-attach {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.4rem 0.35rem 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--subtle-fill);
+  animation: vf-fade-up var(--dur-3) var(--ease);
+}
+.vf-prompt-attach[hidden] {
+  display: none;
+}
+.vf-prompt-attach-thumb {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--avatar-gradient);
+  color: var(--accent-text);
+}
+.vf-prompt-attach-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.vf-prompt-attach-name {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  unicode-bidi: plaintext;
+}
+.vf-prompt-attach-remove {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background var(--dur-2) var(--ease), color var(--dur-2) var(--ease);
+}
+.vf-prompt-attach-remove:hover {
+  background: var(--danger-soft-bg);
+  color: var(--danger-text);
+}
+.vf-prompt-attach-remove .icon {
+  width: 15px;
+  height: 15px;
+}
+.vf-prompt-attach-error {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--danger-text);
+}
+.vf-prompt-attach-error[hidden] {
+  display: none;
+}
+/* The whole box is a drop target for a reference image. */
+.vf-prompt.is-dragging {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.vf-prompt.is-dragging .vf-prompt-attach {
+  border-color: var(--accent);
+}
+
+/* The attachment chip arrives rather than pops in. */
+@keyframes vf-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vf-prompt-attach {
+    animation: none !important;
+  }
 }
 
 .studio-ref {
@@ -3240,23 +3525,6 @@ details.post-action-menu[open] > .action-trigger {
   color: var(--text);
 }
 
-.studio-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-4);
-  margin-top: var(--sp-4);
-}
-.studio-count {
-  font-family: var(--mono);
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
-.studio-count.is-over {
-  color: var(--danger-text);
-  font-weight: 700;
-}
 
 .studio-note {
   margin: 0.8rem 0 0;
@@ -7352,8 +7620,85 @@ html[dir="ltr"] .site-banner-action .icon {
   }
 }
 
+/* ==========================================================================
+   29  Retro grid background
+   --------------------------------------------------------------------------
+   The "retro-grid" background from the VibeFarsi registry, rebuilt in plain
+   CSS. The React source is:
+
+       <div className="absolute inset-0 overflow-hidden" style={{perspective:200}}>
+         <div className="absolute inset-x-[-50%] bottom-0 top-[35%] origin-bottom"
+              style={{backgroundImage:"linear-gradient(to right, oklch(from var(--foreground) l c h / 14%) 1px, transparent 1px), …",
+                     backgroundSize:"48px 48px",
+                     transform:"perspective(240px) rotateX(58deg)",
+                     animation:"grid-flow 1.4s linear infinite"}} />
+         <div className="absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-background to-transparent" />
+       </div>
+
+   Two adaptations, both required by this codebase:
+
+   · `oklch(from var(--foreground) l c h / 14%)` reads the live text colour.
+     CSS `oklch(from …)` is still too new to ship, so the same 14% is a token
+     (`--grid-line`) declared per theme — the grid then reads against the
+     canvas it sits on instead of the other theme's.
+
+   · The layer is `position: fixed` and `z-index: -1`, so it sits behind every
+     page (including the auth shell) and never scrolls. `body` paints no
+     background of its own — it is propagated to the canvas — so the negative
+     layer is still visible.
+   ========================================================================== */
+
+.retro-grid {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  perspective: 200px;
+}
+
+/* The floor: a plane of 1px lines rolled up towards the horizon. */
+.retro-grid-floor {
+  position: absolute;
+  left: -50%;
+  right: -50%;
+  top: 35%;
+  bottom: 0;
+  transform-origin: bottom center;
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 48px 48px;
+  transform: perspective(240px) rotateX(58deg);
+  animation: vf-grid-flow 1.4s linear infinite;
+  will-change: background-position;
+}
+
+/* The horizon: the grid arrives out of the page background instead of
+   starting on a hard edge. */
+.retro-grid-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 50%;
+  background: linear-gradient(to bottom, var(--bg), transparent);
+}
+
+@keyframes vf-grid-flow {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 0 48px;
+  }
+}
+
 /* ---- Reduced motion for everything above -------------------------------- */
 @media (prefers-reduced-motion: reduce) {
+  .retro-grid-floor {
+    animation: none !important;
+  }
   .skel-reveal-skeleton,
   .skel-reveal-content,
   .card-skel,

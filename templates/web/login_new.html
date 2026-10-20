@@ -3,9 +3,14 @@
 {% block title %}{% trans "Log in" %} · Promptya{% endblock %}
 
 {% block auth_content %}
+  {% comment %}
+    The login page shares the signup-card shell from the VibeFarsi registry:
+    same card geometry, same field stack (label, control, hint), one
+    full-width submit and the counterpart link underneath.
+  {% endcomment %}
   <header class="auth-card-head">
-    <h1 id="auth-title" class="auth-title" data-i18n="welcome_back">{% trans "Welcome back" %}</h1>
-    <p class="auth-subtitle" data-i18n="login_tagline">{% trans "Log in to share prompts, save ideas and follow creators." %}</p>
+    <h1 id="auth-title" class="auth-title" data-i18n="welcome_back">{{ i18n.welcome_back }}</h1>
+    <p class="auth-subtitle" data-i18n="login_tagline">{{ i18n.login_tagline }}</p>
   </header>
 
   {% if error %}
@@ -19,18 +24,18 @@
     {% csrf_token %}
 
     <div class="field">
-      <label class="field-label" for="login-username" data-i18n="username_or_email">{% trans "Username or email" %}</label>
+      <label class="field-label" for="login-username" data-i18n="username_or_email">{{ i18n.username_or_email }}</label>
       <div class="field-wrapper">
         <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
-        <input id="login-username" class="field-input" type="text" name="username" required
+        <input id="login-username" class="field-input" type="text" name="username" required dir="ltr"
                autocomplete="username" autocapitalize="none" spellcheck="false" inputmode="email">
       </div>
     </div>
 
     <div class="field">
       <div class="field-label-row">
-        <label class="field-label" for="login-password" data-i18n="password">{% trans "Password" %}</label>
-        <a class="field-forgot" href="{% url 'account:password_reset' %}" data-i18n="forgot_password">{% trans "Forgot password?" %}</a>
+        <label class="field-label" for="login-password" data-i18n="password">{{ i18n.password }}</label>
+        <a class="field-forgot" href="{% url 'account:password_reset' %}" data-i18n="forgot_password">{{ i18n.forgot_password }}</a>
       </div>
       <div class="field-wrapper">
         <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
@@ -44,13 +49,13 @@
     </div>
 
     <button type="submit" class="btn btn-primary btn-lg auth-submit">
-      <span class="auth-submit-label" data-i18n="login">{% trans "Log in" %}</span>
+      <span class="auth-submit-label" data-i18n="login">{{ i18n.login }}</span>
       <span class="auth-spinner" aria-hidden="true"></span>
     </button>
   </form>
 
   <p class="auth-switch">
-    <span data-i18n="no_account">{% trans "No account?" %}</span>
-    <a class="auth-link" href="{% url 'signup' %}" data-i18n="signup">{% trans "Sign up" %}</a>
+    <span data-i18n="no_account">{{ i18n.no_account }}</span>
+    <a class="auth-link" href="{% url 'signup' %}" data-i18n="signup">{{ i18n.signup }}</a>
   </p>
 {% endblock %}

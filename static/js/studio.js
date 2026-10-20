@@ -27,6 +27,16 @@
   var shortfallEl = document.getElementById("studio-shortfall");
   var walletNoteEl = document.getElementById("studio-wallet-note");
   var sourceInput = document.querySelector(".studio-source input[type='file']");
+  var promptBox = document.getElementById("vf-prompt");
+  var attachBtn = document.getElementById("studio-attach");
+  var attachPanel = document.querySelector(".vf-prompt-attach");
+  var attachThumb = document.getElementById("vf-prompt-attach-thumb");
+  var attachName = document.getElementById("vf-prompt-attach-name");
+  var attachRemove = document.getElementById("vf-prompt-attach-remove");
+  var attachError = document.getElementById("vf-prompt-attach-error");
+
+  // Object URL of the thumbnail currently shown in the attachment chip.
+  var attachUrl = null;
 
   var activeSource = null;
   var busy = false;
@@ -121,7 +131,7 @@
     }
 
     if (submitBtn) {
-      submitBtn.disabled = busy || !config.canGenerate || !credits.can_afford;
+      syncSendState();
     }
   }
 
@@ -339,12 +349,109 @@
 
   /* ---------------- Prompt input ---------------- */
 
+  /* The box grows with its content and stops at 200px, then scrolls — the
+     same behaviour as VibeFarsi's prompt-input. */
+  function autoGrow() {
+    if (!promptEl) return;
+    promptEl.style.height = "auto";
+    promptEl.style.height = Math.min(promptEl.scrollHeight, 200) + "px";
+  }
+
+  /* One place decides whether the send button works. The prompt must not be
+     empty (VibeFarsi's prompt-input disables send on an empty box), the
+     wallet must cover the price, and nothing may be in flight. */
+  function syncSendState() {
+    if (!submitBtn) return;
+    var canAfford = !state.credits || state.credits.can_afford;
+    var hasPrompt = Boolean(promptEl && promptEl.value.trim());
+    submitBtn.disabled = busy || !config.canGenerate || !canAfford || !hasPrompt;
+  }
+
   function updateCount() {
     if (!countEl || !promptEl) return;
     var length = promptEl.value.trim().length;
     countEl.textContent = length;
     // The cap is enforced on submit; show the overflow before it is refused.
     countEl.parentNode.classList.toggle("is-over", length > config.maxLength);
+    syncSendState();
+  }
+
+  /* The reference-image chip only appears once a file is attached. */
+  function syncAttachPanel() {
+    if (!attachPanel) return;
+    var file = sourceInput && sourceInput.files && sourceInput.files[0];
+    attachPanel.hidden = !file;
+    if (!file) {
+      releaseAttachUrl();
+      if (attachThumb) attachThumb.textContent = "";
+      if (attachName) attachName.textContent = "";
+      return;
+    }
+    if (attachThumb) {
+      attachThumb.textContent = "";
+      releaseAttachUrl();
+      attachUrl = URL.createObjectURL(file);
+      var img = document.createElement("img");
+      img.src = attachUrl;
+      img.alt = "";
+      attachThumb.appendChild(img);
+    }
+    if (attachName) attachName.textContent = file.name;
+  }
+
+  function releaseAttachUrl() {
+    if (!attachUrl) return;
+    URL.revokeObjectURL(attachUrl);
+    attachUrl = null;
+  }
+
+  function clearAttachError() {
+    if (!attachError) return;
+    attachError.hidden = true;
+    attachError.textContent = "";
+  }
+
+  function showAttachError(message) {
+    if (!attachError) return;
+    attachError.textContent = message;
+    attachError.hidden = false;
+  }
+
+  /* The extensions the picker accepts, read from the same table the shared
+     upload component validates against. */
+  function allowedImageFormats() {
+    var rule = window.PromptyaUpload && window.PromptyaUpload.RULES
+      ? window.PromptyaUpload.RULES.image
+      : null;
+    if (!rule) return "JPG · PNG · WebP · GIF";
+    var map = { jpg: "JPG", jpeg: "JPG", png: "PNG", webp: "WebP", gif: "GIF" };
+    var seen = [];
+    rule.extensions.forEach(function (ext) {
+      var label = map[ext];
+      if (label && seen.indexOf(label) === -1) seen.push(label);
+    });
+    return seen.join(" · ");
+  }
+
+  /* Client mirror of posts/validation.py, so a refused file never reaches
+     the form. The server re-validates the real bytes regardless. */
+  function checkAttachFile(file) {
+    var uploader = window.PromptyaUpload;
+    var problem = uploader ? uploader.validate(file, "image") : null;
+    if (problem === "bad_type") {
+      showAttachError(t("upload_bad_type") + " · " + allowedImageFormats());
+      return false;
+    }
+    if (problem === "too_large") {
+      showAttachError(t("upload_too_large") + " · " + t("upload_max_image"));
+      return false;
+    }
+    return true;
+  }
+
+  function clearAttachment() {
+    if (sourceInput) sourceInput.value = "";
+    syncAttachPanel();
   }
 
   function clearReference() {
@@ -377,6 +484,7 @@
   function applyPrompt(text, source) {
     if (!promptEl) return;
     promptEl.value = text || "";
+    autoGrow();
     updateCount();
     activeSource = source && source.post_id ? parseInt(source.post_id, 10) || null : null;
     if (source) {
@@ -428,7 +536,7 @@
   function setBusy(next) {
     busy = next;
     if (!submitBtn) return;
-    submitBtn.disabled = next || !config.canGenerate || (state.credits && !state.credits.can_afford);
+    syncSendState();
     submitBtn.classList.toggle("is-loading", next);
     if (canvas) canvas.setAttribute("aria-busy", next ? "true" : "false");
   }
@@ -510,7 +618,20 @@
   }
 
   if (form && promptEl) {
-    promptEl.addEventListener("input", updateCount);
+    promptEl.addEventListener("input", function () {
+      autoGrow();
+      updateCount();
+    });
+
+    /* Enter sends, Shift+Enter breaks a line — the VibeFarsi prompt-input's
+       contract. isComposing keeps an in-flight Persian/Arabic IME keystroke
+       from being swallowed as a send. */
+    promptEl.addEventListener("keydown", function (event) {
+      if (event.key !== "Enter" || event.shiftKey) return;
+      if (event.isComposing || event.keyCode === 229) return;
+      event.preventDefault();
+      if (!busy && form.requestSubmit) form.requestSubmit();
+    });
 
     form.addEventListener("submit", function (event) {
       event.preventDefault();
@@ -565,6 +686,77 @@
     refClear.addEventListener("click", function () {
       clearReference();
       if (promptEl) promptEl.focus();
+    });
+  }
+
+  /* ---------------- Attachment ---------------- */
+
+  /* The paperclip opens the same file picker the drop target uses, so the
+     reference image can be attached without aiming at the small zone. */
+  if (attachBtn && sourceInput) {
+    attachBtn.addEventListener("click", function () {
+      sourceInput.click();
+      if (promptEl) promptEl.focus();
+    });
+  }
+
+  if (sourceInput) {
+    sourceInput.addEventListener("change", function () {
+      var file = sourceInput.files && sourceInput.files[0];
+      if (!file) {
+        clearAttachError();
+        syncAttachPanel();
+        return;
+      }
+      if (!checkAttachFile(file)) {
+        clearAttachment();
+        return;
+      }
+      clearAttachError();
+      syncAttachPanel();
+    });
+  }
+
+  if (attachRemove) {
+    attachRemove.addEventListener("click", function () {
+      clearAttachError();
+      clearAttachment();
+      if (promptEl) promptEl.focus();
+    });
+  }
+
+  /* The whole prompt box is a drop target for a reference image. */
+  if (promptBox && sourceInput) {
+    ["dragenter", "dragover"].forEach(function (evt) {
+      promptBox.addEventListener(evt, function (event) {
+        event.preventDefault();
+        promptBox.classList.add("is-dragging");
+      });
+    });
+    promptBox.addEventListener("dragleave", function (event) {
+      event.preventDefault();
+      // Moving between children of the box must not clear the highlight.
+      if (event.relatedTarget && promptBox.contains(event.relatedTarget)) return;
+      promptBox.classList.remove("is-dragging");
+    });
+    promptBox.addEventListener("drop", function (event) {
+      event.preventDefault();
+      promptBox.classList.remove("is-dragging");
+      var file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+      if (!file) return;
+      if (!checkAttachFile(file)) {
+        clearAttachment();
+        return;
+      }
+      clearAttachError();
+      try {
+        var transfer = new DataTransfer();
+        transfer.items.add(file);
+        sourceInput.files = transfer.files;
+      } catch (err) {
+        // Older browsers cannot set input.files; the picker still works.
+      }
+      syncAttachPanel();
     });
   }
 

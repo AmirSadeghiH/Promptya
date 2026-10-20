@@ -3,6 +3,8 @@
 import json
 
 from django.templatetags.static import static
+from django.urls import Resolver404, resolve
+from django.utils import translation
 
 from web.i18n_strings import LANG_COOKIE, STRINGS
 from web.seo import (
@@ -13,6 +15,7 @@ from web.seo import (
     active_language,
     language_direction,
     language_path,
+    neutral_path,
     organization_node,
     seo_strings,
     website_node,
@@ -45,8 +48,29 @@ def ui_prefs(request):
         # The same page in the other language. The switch navigates here rather
         # than reloading, because a reload keeps the old /en/ prefix and the
         # prefix outranks the cookie.
-        "lang_switch_url": _with_query(language_path(request.path, other), request),
+        "lang_switch_url": _with_query(_switch_path(request, other), request),
     }
+
+
+def _switch_path(request, other):
+    """The current page addressed for *other* — when that address exists.
+
+    ``language_path`` always prefixes, which is exactly what the crawlable page
+    routes want: ``/explore/`` becomes ``/fa/explore/``. The auth pages are
+    deliberately mounted once, outside ``i18n_patterns`` (``core/urls.py``), so
+    ``/fa/login/`` resolves to nothing and the toggle would have 404'd on Log in
+    and Sign up. A route with no counterpart in the other language keeps its own
+    path instead: ``static/js/i18n.js`` writes the language cookie just before
+    it navigates, and ``LanguageMiddleware`` reads that cookie back, so the same
+    URL comes down rendered in the other language.
+    """
+    candidate = language_path(request.path, other)
+    with translation.override(other):
+        try:
+            resolve(candidate)
+        except Resolver404:
+            return neutral_path(request)
+    return candidate
 
 
 def _with_query(path, request):

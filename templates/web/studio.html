@@ -32,25 +32,10 @@
 
     <form id="studio-form" novalidate data-max-length="{{ prompt_max_length }}"
           data-source-post="{{ prefill.source_post_id|default:'' }}">
-      <label class="field studio-field">
-        <span data-i18n="studio_prompt_label">{{ i18n.studio_prompt_label }}</span>
-        <textarea id="studio-prompt" name="prompt" rows="5" maxlength="{{ prompt_max_length }}"
-                  placeholder="{{ i18n.studio_prompt_placeholder }}">{{ prefill.prompt }}</textarea>
-      </label>
-
-      {% comment %} Optional reference image — this is what turns a plain
-      text-to-image call into an image-to-image one. {% endcomment %}
-      <div class="field studio-source-field">
-        <span class="studio-source-label">
-          <span data-i18n="studio_source_label">{{ i18n.studio_source_label }}</span>
-          <small data-i18n="optional">{{ i18n.optional }}</small>
-        </span>
-        <div class="studio-source" data-upload='{"kind":"image","label":"{{ i18n.studio_source_label|escapejs }}"}'>
-          <input type="file" name="source_image" accept="image/jpeg,image/png,image/webp,image/gif">
-        </div>
-        <p class="studio-source-hint muted" data-i18n="studio_source_hint">{{ i18n.studio_source_hint }}</p>
-      </div>
-
+      {% comment %}
+        The community post this prompt came from. It is context, not an
+        input, so it sits above the composer.
+      {% endcomment %}
       <div class="studio-ref" id="studio-ref" {% if not prefill.source_post_id %}hidden{% endif %}>
         <span class="studio-ref-media" id="studio-ref-media" aria-hidden="true">
           {% if prefill.source_image %}<img src="{{ prefill.source_image }}" alt="">{% else %}¶{% endif %}
@@ -65,21 +50,73 @@
                 aria-label="{{ i18n.studio_reference_clear }}" title="{{ i18n.studio_reference_clear }}">×</button>
       </div>
 
-      <div class="studio-actions">
-        <span class="studio-count"><b id="studio-count">0</b>/{{ prompt_max_length }}</span>
-        {% if user.is_authenticated %}
-          <button class="btn btn-primary btn-lg" type="submit" id="studio-submit">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 3 14 9-14 9z"/></svg>
-            <span data-i18n="studio_generate">{{ i18n.studio_generate }}</span>
-            <span class="btn-cost" id="studio-submit-cost">
-              {{ credits.cost }} <span data-i18n="studio_credits_unit">{{ i18n.studio_credits_unit }}</span>
-            </span>
+      {% comment %}
+        The VibeFarsi "prompt-input" component, rebuilt in this project's
+        markup: an auto-growing textarea over a toolbar that carries the
+        attachment control and the model on the left, and the send button on
+        the right. Enter sends, Shift+Enter breaks a line — studio.js owns
+        both.
+      {% endcomment %}
+      <div class="vf-prompt" id="vf-prompt">
+        <label class="sr-only" for="studio-prompt" data-i18n="studio_prompt_label">{{ i18n.studio_prompt_label }}</label>
+        <textarea id="studio-prompt" name="prompt" rows="1" maxlength="{{ prompt_max_length }}"
+                  placeholder="{{ i18n.studio_prompt_placeholder }}" dir="auto">{{ prefill.prompt }}</textarea>
+
+        {% comment %} Optional reference image — this is what turns a plain
+        text-to-image call into an image-to-image one. The picker is the
+        paperclip in the toolbar; the chip below appears once a file is
+        attached, and the whole box accepts a dropped image. {% endcomment %}
+        <div class="vf-prompt-attach" id="vf-prompt-attach" hidden>
+          <span class="vf-prompt-attach-thumb" id="vf-prompt-attach-thumb" aria-hidden="true"></span>
+          <span class="vf-prompt-attach-name" id="vf-prompt-attach-name"></span>
+          <button type="button" class="vf-prompt-attach-remove" id="vf-prompt-attach-remove"
+                  aria-label="{{ i18n.remove_file }}" title="{{ i18n.remove_file }}">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
           </button>
-        {% else %}
-          <a class="btn btn-primary btn-lg" href="{% url 'login' %}?next={% url 'web:studio' %}">
-            <span data-i18n="login_to_generate">{{ i18n.login_to_generate }}</span>
-          </a>
-        {% endif %}
+        </div>
+        <p class="vf-prompt-attach-error" id="vf-prompt-attach-error" hidden role="alert"></p>
+        <div class="studio-source">
+          <input type="file" name="source_image" id="studio-source-image"
+                 accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+        </div>
+
+        <div class="vf-prompt-bar">
+          <div class="vf-prompt-tools">
+            <button type="button" class="vf-prompt-tool" id="studio-attach"
+                    aria-label="{{ i18n.studio_source_label }}" title="{{ i18n.studio_source_label }}">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+            </button>
+            {% comment %} One model is configured for the whole site, so this is
+            a label rather than the registry's model *picker* — a chevron
+            would promise a choice that does not exist. {% endcomment %}
+            <span class="vf-prompt-model" title="{{ provider.model }} · {{ provider.size }}">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m12 3-1.9 5.8L4 10.7l6.1 1.9L12 18.4l1.9-5.8 6.1-1.9-6.1-1.9z"/></svg>
+              <span>{{ provider.model }}</span>
+            </span>
+            <span class="vf-prompt-count"><b id="studio-count">0</b>/{{ prompt_max_length }}</span>
+          </div>
+
+          <div class="vf-prompt-actions">
+            {% if user.is_authenticated %}
+              <span class="vf-prompt-cost" id="studio-submit-cost">
+                {{ credits.cost }} <span data-i18n="studio_credits_unit">{{ i18n.studio_credits_unit }}</span>
+              </span>
+              <button type="submit" class="vf-prompt-send" id="studio-submit">
+                <span class="vf-prompt-send-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+                </span>
+                <span class="sr-only" data-i18n="studio_generate">{{ i18n.studio_generate }}</span>
+              </button>
+            {% else %}
+              <a class="vf-prompt-send vf-prompt-send-link" href="{% url 'login' %}?next={% url 'web:studio' %}">
+                <span class="vf-prompt-send-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+                </span>
+                <span class="sr-only" data-i18n="login_to_generate">{{ i18n.login_to_generate }}</span>
+              </a>
+            {% endif %}
+          </div>
+        </div>
       </div>
 
       {% if not provider.ready %}

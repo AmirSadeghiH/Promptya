@@ -42,13 +42,15 @@
       bars.forEach(function (bar, i) {
         bar.classList.toggle("is-on", i < level);
       });
-      label.textContent = level ? t(names[level]) : "";
+      label.textContent = level ? t("pw_strength_prefix") + t(names[level]) : "";
     });
   }
 
   function setupSubmitGuard() {
     document.querySelectorAll(".auth-form").forEach(function (form) {
       form.addEventListener("submit", function (event) {
+        // Another handler already rejected this submit (the terms gate).
+        if (event.defaultPrevented) return;
         if (form.getAttribute("data-busy") === "1") {
           event.preventDefault();
           return;
@@ -119,10 +121,69 @@
     }, 1000);
   }
 
+  // The VibeFarsi signup-card gates the submit on a terms checkbox. The
+  // checkbox is a real required input, so the browser blocks the submit on
+  // its own and the form still posts without JavaScript; this adds the
+  // registry's dimmed-until-ticked submit and the in-page explanation.
+  function setupTermsGate() {
+    var box = document.getElementById("signup-terms");
+    if (!box) return;
+    var form = box.closest("form");
+    var submit = form ? form.querySelector("[data-requires-terms]") : null;
+    var error = document.getElementById("signup-terms-error");
+    var rules = document.getElementById("signup-rules");
+
+    function showError() {
+      if (error) error.hidden = false;
+      box.focus();
+    }
+
+    function sync() {
+      if (!submit) return;
+      if (box.checked) {
+        submit.removeAttribute("aria-disabled");
+        if (error) error.hidden = true;
+      } else {
+        submit.setAttribute("aria-disabled", "true");
+      }
+    }
+
+    box.addEventListener("change", sync);
+    sync();
+
+    // Cancel the browser's own bubble so the explanation is in the page's
+    // own language instead of the browser's.
+    box.addEventListener("invalid", function (event) {
+      event.preventDefault();
+      showError();
+    });
+
+    if (form) {
+      form.addEventListener("submit", function (event) {
+        if (box.checked) return;
+        event.preventDefault();
+        showError();
+      });
+    }
+
+    // The link in the label opens the rules rather than jumping past them.
+    var toggle = document.querySelector("[data-auth-rules-toggle]");
+    if (toggle && rules) {
+      toggle.addEventListener("click", function (event) {
+        event.preventDefault();
+        rules.open = true;
+        rules.scrollIntoView({ block: "nearest" });
+        var summary = rules.querySelector("summary");
+        if (summary) summary.focus();
+      });
+    }
+  }
+
   // Runs after i18n.js has initialised the language on DOMContentLoaded.
   document.addEventListener("DOMContentLoaded", function () {
     setupReveal();
     setupStrength();
+    setupTermsGate();
     setupSubmitGuard();
     setupVerifyCode();
   });
