@@ -5,8 +5,36 @@
 {% block content %}
 {% if crumbs %}{% seo_breadcrumbs crumbs %}{% endif %}
 
-<h1 class="page-title">{{ seo_h1 }}</h1>
-{% include "web/motion-graphic.html" %}
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero-inner">
+    <span class="hero-badge" data-i18n="hero_eyebrow">{{ i18n.hero_eyebrow }}</span>
+    <h1 class="hero-title" id="hero-title">{{ seo_h1 }}</h1>
+    <p class="hero-sub" data-i18n="hero_sub">{{ i18n.hero_sub }}</p>
+    <div class="hero-ctas">
+      <a class="btn btn-primary btn-lg" href="{% url 'web:studio' %}">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3.5 13.9 9l5.6 1.9-5.6 2L12 18.5l-1.9-5.6L4.5 11 10.1 9z"/><path d="M18.5 3.5v3M20 5h-3"/></svg>
+        <span data-i18n="hero_cta_studio">{{ i18n.hero_cta_studio }}</span>
+      </a>
+      <a class="btn btn-outline btn-lg" href="{% url 'web:explore' %}">
+        <span data-i18n="hero_cta_explore">{{ i18n.hero_cta_explore }}</span>
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </a>
+    </div>
+  </div>
+  <div class="hero-marquee" aria-hidden="true">
+    <div class="hero-marquee-track">
+      {% for _ in "12" %}
+      <span class="hero-marquee-item"><i></i>{{ i18n.prompt }}</span>
+      <span class="hero-marquee-item"><i></i>{{ i18n.image }}</span>
+      <span class="hero-marquee-item"><i></i>{{ i18n.video }}</span>
+      <span class="hero-marquee-item"><i></i>{{ i18n.audio }}</span>
+      <span class="hero-marquee-item"><i></i>{{ i18n.studio }}</span>
+      <span class="hero-marquee-item"><i></i>{{ i18n.explore }}</span>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="hero-showcase">{% include "web/motion-graphic.html" %}</div>
+</section>
 
 <div class="feed-tabs">
   <a class="tab {% if feed_tab == 'foryou' %}active{% endif %}" href="{% url 'web:home' %}" data-i18n="for_you">{{ i18n.for_you }}</a>
