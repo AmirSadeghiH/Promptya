@@ -1126,7 +1126,10 @@
   /* ---------------- PWA ---------------- */
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("/static/sw.js").catch(() => {});
+      /* Registered from the site root with scope "/" so the worker can
+         intercept page navigations and serve the offline fallback. A worker
+         served from /static/ could only ever see /static/ requests. */
+      navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
     });
   }
 })();

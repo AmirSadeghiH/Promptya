@@ -603,8 +603,8 @@
   <script src="{% static 'js/nav.js' %}" defer></script>
   <script src="{% static 'js/player.js' %}" defer></script>
   <script src="{% static 'js/app.js' %}" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" defer></script>
+  <script src="{% static 'js/vendor/gsap.min.js' %}" defer></script>
+  <script src="{% static 'js/vendor/ScrollTrigger.min.js' %}" defer></script>
   <script src="{% static 'js/motion.js' %}" defer></script>
   {% block scripts %}{% endblock %}
 </body>

@@ -40,6 +40,9 @@ urlpatterns = [
     path('robots.txt', views.robots_txt, name='robots'),
     path('sitemap.xml', views.sitemap_xml, name='sitemap'),
 
+    # --- Service worker: root scope, so offline pages work ----------------
+    path('sw.js', views.service_worker, name='service-worker'),
+
     # --- Legacy unprefixed page aliases (no namespace) ----------------------
     # Listed before the i18n resolver so an unprefixed path resolves here, while
     # the `web` namespace itself still resolves against the resolver below.

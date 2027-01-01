@@ -1,5 +1,5 @@
 /* Promptya service worker — offline shell + smart caching */
-const VERSION = "promptya-v8-aurora";
+const VERSION = "promptya-v9-aurora";
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const IMAGE_CACHE = `${VERSION}-images`;
@@ -12,6 +12,8 @@ const PRECACHE_URLS = [
   "/static/css/app.css",
   "/static/css/premium.css",
   "/static/js/app.js",
+  "/static/js/vendor/gsap.min.js",
+  "/static/js/vendor/ScrollTrigger.min.js",
   "/static/js/motion.js",
   "/static/js/i18n.js",
   "/static/js/theme.js",
@@ -59,6 +61,9 @@ self.addEventListener("fetch", (event) => {
      serving a stale copy means a policy change does not reach the crawlers it was
      made for. The sitemap is the same argument, and both are tiny. */
   if (url.pathname === "/robots.txt" || url.pathname.endsWith("/sitemap.xml")) return;
+  /* The worker script itself is never cached — a stale copy would keep an old
+     worker alive forever. */
+  if (url.pathname === "/sw.js") return;
 
   // Static assets & media: cache-first (stale-while-revalidate)
   if (

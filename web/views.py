@@ -7,6 +7,7 @@ here** rather than assembled in the template.  That is what makes the SEO
 surface assertable in a unit test instead of only visible in rendered HTML.
 """
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.sitemaps.views import sitemap as django_sitemap
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
@@ -981,6 +982,26 @@ def robots_txt(request):
         "",
     ]
     return HttpResponse("\n".join(lines), content_type="text/plain; charset=utf-8")
+
+
+def service_worker(request):
+    """Serve the service worker from the site root.
+
+    A worker keeps the scope of its own URL directory. Serving it from
+    ``/static/sw.js`` therefore limited it to ``/static/`` requests: the page
+    cache and the offline fallback in ``sw.js`` could never run. The root path
+    plus ``Service-Worker-Allowed: /`` (for any legacy registration) gives it
+    the whole origin. The file still has one source, ``static/sw.js``.
+    """
+    path = settings.BASE_DIR / "static" / "sw.js"
+    try:
+        body = path.read_text(encoding="utf-8")
+    except OSError:
+        raise Http404("Service worker is missing.")
+    response = HttpResponse(body, content_type="application/javascript; charset=utf-8")
+    response["Service-Worker-Allowed"] = "/"
+    response["Cache-Control"] = "no-cache"
+    return response
 
 
 def sitemap_xml(request, sitemaps=None):
