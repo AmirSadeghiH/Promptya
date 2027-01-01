@@ -21,6 +21,7 @@
 
 <article class="post-detail" data-post-id="{{ post.id }}">
   <div class="detail-media {% if post.image or post.video %}has-media{% else %}is-prompt{% endif %}">
+    <span class="detail-frame-index" aria-hidden="true">#{{ post.id }}</span>
     {% if post.image %}<img src="{% if post.image_webp %}{{ post.image_webp }}{% else %}{{ post.image }}{% endif %}"
            alt="{{ post.title }} — {{ post.author.display_name|default:post.author.username }}"
            {% seo_image_attrs post.image_width post.image_height priority="lcp" %}>
@@ -67,7 +68,7 @@
     {% if post.prompt %}
       <div class="prompt-box">
         <div class="prompt-box-head">
-          <span data-i18n="prompt">{{ i18n.prompt }}</span>
+          <span class="prompt-box-tag"><i class="prompt-box-dot" aria-hidden="true"></i><span data-i18n="prompt">{{ i18n.prompt }}</span></span>
           {% comment %}
             The single copy affordance on this page: one small icon in the
             prompt box's top-right corner. The three "Copy the prompt" buttons
@@ -286,6 +287,7 @@
          title="{{ i18n.studio_use_prompt_title }}">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3.5 13.9 9l5.6 1.9-5.6 2L12 18.5l-1.9-5.6L4.5 11 10.1 9z"/><path d="M18.5 3.5v3M20 5h-3"/></svg>
         <span data-i18n="studio_remix">{{ i18n.studio_remix }}</span>
+        <span class="btn-use-prompt-arrow" aria-hidden="true">→</span>
       </a>
     {% endif %}
 
