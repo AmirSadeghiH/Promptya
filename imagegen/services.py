@@ -196,6 +196,7 @@ def generate_image(
     provider_factory=None,
     idempotency_key=None,
     tier=None,
+    remix_of=None,
 ):
     """Generate one image for *user* and store it.
 
@@ -243,10 +244,14 @@ def generate_image(
                 raise TierError("Idempotency key tier mismatch.")
             return existing
 
+    if source_post is None and remix_of is not None:
+        source_post = remix_of.source_post
+
     record = GeneratedImage.objects.create(
         user=user,
         prompt=cleaned,
         source_post=source_post,
+        remixed_from=remix_of,
         provider_model=config.model,
         credit_cost=cost,
         status=GeneratedImage.Status.PENDING,
@@ -438,6 +443,24 @@ def _sniff_extension(payload) -> str:
 # ---------------------------------------------------------------------------
 
 
+def _remix_chain(record, limit=5) -> list[dict]:
+    """Ancestors of a remix, nearest first, so the studio can show the lineage."""
+    chain = []
+    seen = {record.pk}
+    parent = record.remixed_from
+    while parent is not None and len(chain) < limit and parent.pk not in seen:
+        seen.add(parent.pk)
+        chain.append(
+            {
+                "id": parent.pk,
+                "prompt": parent.prompt[:160],
+                "image": parent.image.url if parent.image else None,
+            }
+        )
+        parent = parent.remixed_from
+    return chain
+
+
 def serialize_generation(record, *, label=None) -> dict:
     """The JSON shape the studio's JS renders after a generate call."""
     return {
@@ -453,13 +476,17 @@ def serialize_generation(record, *, label=None) -> dict:
         "created_at": record.created_at.isoformat(),
         "label": label or _format_timestamp(record.created_at),
         "source_post_id": record.source_post_id,
+        "remixed_from": record.remixed_from_id,
+        "remix_chain": _remix_chain(record),
     }
 
 
 def recent_generations(user, limit=12):
     if user is None or not getattr(user, "is_authenticated", False):
         return []
-    records = GeneratedImage.objects.filter(user=user).select_related("source_post")[:limit]
+    records = GeneratedImage.objects.filter(user=user).select_related(
+        "source_post", "remixed_from"
+    )[:limit]
     return [serialize_generation(record) for record in records]
 
 

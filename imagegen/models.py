@@ -187,6 +187,15 @@ class GeneratedImage(models.Model):
         help_text="The prompt post this image was remixed from, if any.",
     )
 
+    remixed_from = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="remixes",
+        help_text="The earlier generation this image was remixed from, if any.",
+    )
+
     prompt = models.TextField()
 
     image = models.ImageField(

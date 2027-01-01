@@ -762,9 +762,9 @@
         media.appendChild(img);
       } else if (post.video) {
         const video = document.createElement("video");
-        video.src = post.video;
+        video.src = post.video + "#t=0.1";
         video.muted = true;
-        video.preload = "metadata";
+        video.preload = "none";
         video.playsInline = true;
         media.appendChild(video);
         media.appendChild(badge(SVG.play, t("video")));
@@ -1122,6 +1122,84 @@
       }
     }
   });
+
+  /* ---------------- Collections ---------------- */
+  /* Add / remove a post in one of the reader's own collections, and create /
+     delete collections on the /collections/ page. Server-side ownership checks
+     are the authority; this only reflects the result. */
+  document.addEventListener("click", function (e) {
+    const addBtn = e.target.closest("[data-collection-add]");
+    if (addBtn) {
+      e.preventDefault();
+      const inCollection = addBtn.classList.contains("is-active");
+      fetch(`/api/collections/${addBtn.dataset.collectionId}/posts/${addBtn.dataset.postId}/`, {
+        method: inCollection ? "DELETE" : "POST",
+        headers: { "X-CSRFToken": CSRF },
+        credentials: "same-origin",
+      })
+        .then(settle)
+        .then((data) => {
+          addBtn.classList.toggle("is-active", Boolean(data.in_collection));
+          const check = addBtn.querySelector(".collection-check");
+          if (check) check.textContent = data.in_collection ? "\u2713" : "";
+          toast(t(data.in_collection ? "saved_to_collection" : "removed_from_collection"));
+        })
+        .catch((err) => {
+          if (err && err.status === 401) {
+            toast(t("login_to_do_that"));
+            setTimeout(() => { window.location.href = "/login/"; }, 900);
+          } else {
+            toast(t("something_wrong"));
+          }
+        });
+      return;
+    }
+
+    const delBtn = e.target.closest("[data-collection-delete]");
+    if (delBtn) {
+      e.preventDefault();
+      if (!window.confirm(t("collection_delete_confirm"))) return;
+      fetch(`/api/collections/${delBtn.dataset.collectionDelete}/delete/`, {
+        method: "DELETE",
+        headers: { "X-CSRFToken": CSRF },
+        credentials: "same-origin",
+      })
+        .then(settle)
+        .then(() => {
+          const card = delBtn.closest(".collection-card");
+          if (card) card.remove();
+          toast(t("removed_from_collection"));
+        })
+        .catch(() => toast(t("something_wrong")));
+    }
+  });
+
+  const collectionCreateForm = document.getElementById("collection-create-form");
+  if (collectionCreateForm) {
+    collectionCreateForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      const name = (collectionCreateForm.elements.name.value || "").trim();
+      if (!name) {
+        toast(t("collection_create_error"));
+        collectionCreateForm.elements.name.focus();
+        return;
+      }
+      const publicBox = collectionCreateForm.querySelector("[name=is_public]");
+      post("/api/collections/", {
+        name: name,
+        description: collectionCreateForm.elements.description.value || "",
+        is_public: publicBox ? publicBox.checked : true,
+      })
+        .then(() => window.location.reload())
+        .catch((err) => {
+          if (err && err.status === 401) {
+            window.location.href = "/login/";
+          } else {
+            toast(t("collection_create_error"));
+          }
+        });
+    });
+  }
 
   /* ---------------- PWA ---------------- */
   if ("serviceWorker" in navigator) {

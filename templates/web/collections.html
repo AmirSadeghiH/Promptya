@@ -1,0 +1,59 @@
+{% extends "web/base.html" %}
+{% block title %}{{ i18n.collections }} · Promptya{% endblock %}
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+
+{% block content %}
+<div class="collections-page">
+  <h1 class="page-title" data-i18n="collections">{{ i18n.collections }}</h1>
+  <p class="muted" data-i18n="collections_subtitle">{{ i18n.collections_subtitle }}</p>
+
+  <section class="collection-create-card" aria-labelledby="collection-create-title">
+    <h2 class="section-title" id="collection-create-title" data-i18n="new_collection">{{ i18n.new_collection }}</h2>
+    <form id="collection-create-form" class="collection-create-form" novalidate>
+      {% csrf_token %}
+      <label class="collection-field">
+        <span data-i18n="collection_name">{{ i18n.collection_name }}</span>
+        <input type="text" name="name" maxlength="80" required
+               placeholder="{{ i18n.collection_name_placeholder }}" autocomplete="off">
+      </label>
+      <label class="collection-field">
+        <span data-i18n="collection_description">{{ i18n.collection_description }}</span>
+        <textarea name="description" rows="2" maxlength="500"
+                  placeholder="{{ i18n.collection_description_placeholder }}"></textarea>
+      </label>
+      <label class="collection-public-check">
+        <input type="checkbox" name="is_public" checked>
+        <span data-i18n="collection_public">{{ i18n.collection_public }}</span>
+      </label>
+      <button class="btn btn-primary btn-sm" type="submit">
+        <span data-i18n="create_collection">{{ i18n.create_collection }}</span>
+      </button>
+    </form>
+  </section>
+
+  <section aria-labelledby="my-collections-title">
+    <h2 class="section-title" id="my-collections-title" data-i18n="my_collections">{{ i18n.my_collections }}</h2>
+    <div class="collections-grid">
+      {% for collection in collections %}
+        <article class="collection-card" data-collection-id="{{ collection.id }}">
+          <a class="collection-card-link" href="{% url 'web:collection-detail' collection.user.username collection.slug %}">
+            <h3>{{ collection.name }}</h3>
+            {% if collection.description %}<p class="muted">{{ collection.description|truncatechars:140 }}</p>{% endif %}
+          </a>
+          <div class="collection-card-meta">
+            <span class="badge">
+              {% if collection.is_public %}<span data-i18n="collection_public_badge">{{ i18n.collection_public_badge }}</span>{% else %}<span data-i18n="collection_private">{{ i18n.collection_private }}</span>{% endif %}
+            </span>
+            <span>{{ collection.post_total }} <span data-i18n="collection_posts">{{ i18n.collection_posts }}</span></span>
+          </div>
+          <button class="btn btn-ghost btn-sm" type="button" data-collection-delete="{{ collection.id }}">
+            <span data-i18n="collection_delete">{{ i18n.collection_delete }}</span>
+          </button>
+        </article>
+      {% empty %}
+        <p class="muted" data-i18n="collection_empty">{{ i18n.collection_empty }}</p>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

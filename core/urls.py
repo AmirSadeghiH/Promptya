@@ -23,6 +23,7 @@ urlpatterns = [
     path('api/', include('account.urls')),
     path('api/posts/', include('posts.urls')),
     path('api/posts/', include('interactions.urls')),
+    path('api/collections/', include('interactions.collection_urls')),
     path('api/', include('imagegen.urls')),
     path('api/', include('credits.urls')),
     path('api/', include('notifications.urls')),

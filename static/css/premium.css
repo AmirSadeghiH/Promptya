@@ -43,7 +43,13 @@
   --aurora-1: #7b3dff;
   --aurora-2: #ff4fd8;
   --aurora-3: #2ee6ff;
-  --glow: 0 24px 70px -24px rgba(123, 61, 255, 0.65);
+  /* Channel forms of the accent colours, so translucent tints in components
+     derive from the same token instead of repeating raw RGB. */
+  --accent-rgb: 155, 108, 255;
+  --aurora-1-rgb: 123, 61, 255;
+  --aurora-2-rgb: 255, 79, 216;
+  --aurora-3-rgb: 46, 230, 255;
+  --glow: 0 24px 70px -24px rgba(var(--aurora-1-rgb), 0.65);
   --shadow-card: 0 18px 50px -24px rgba(0, 0, 0, 0.75);
   --radius-lg: 22px;
   --radius-xl: 28px;
@@ -62,17 +68,17 @@
   --text-muted: #8d87a6;
   --accent: #9b6cff;
   --accent-hover: #b28bff;
-  --accent-soft: rgba(155, 108, 255, 0.16);
+  --accent-soft: rgba(var(--accent-rgb), 0.16);
   --accent-text: #c6abff;
   --brand-gradient: linear-gradient(120deg, #ff5fd2 0%, #a46bff 46%, #35e6ff 100%);
   --topbar-bg: rgba(12, 10, 24, 0.6);
   --subtle-fill: rgba(255, 255, 255, 0.035);
   --scrollbar-thumb: #2d2848;
   --code-text: #e4dcff;
-  --prompt-glow: rgba(155, 108, 255, 0.2);
+  --prompt-glow: rgba(var(--accent-rgb), 0.2);
   --shadow-2: 0 18px 50px -20px rgba(0, 0, 0, 0.8);
   --shadow-3: 0 34px 90px -30px rgba(0, 0, 0, 0.9);
-  --shadow-accent: 0 14px 40px -12px rgba(155, 108, 255, 0.65);
+  --shadow-accent: 0 14px 40px -12px rgba(var(--accent-rgb), 0.65);
 }
 
 :root[data-theme="light"] {
@@ -86,6 +92,10 @@
   --text-secondary: #524c68;
   --text-muted: #716b88;
   --accent: #6d3ff5;
+  --accent-rgb: 109, 63, 245;
+  --aurora-1-rgb: 109, 63, 245;
+  --aurora-2-rgb: 224, 47, 184;
+  --aurora-3-rgb: 11, 182, 224;
   --accent-hover: #5a2ce0;
   --accent-soft: rgba(109, 63, 245, 0.1);
   --accent-text: #5a2ce0;
@@ -123,15 +133,15 @@ body::before {
   z-index: -3;
   pointer-events: none;
   background:
-    radial-gradient(60% 50% at 12% -6%, rgba(123, 61, 255, 0.28), transparent 62%),
-    radial-gradient(48% 42% at 92% 4%, rgba(46, 230, 255, 0.16), transparent 64%),
-    radial-gradient(60% 46% at 50% 108%, rgba(255, 79, 216, 0.14), transparent 66%);
+    radial-gradient(60% 50% at 12% -6%, rgba(var(--aurora-1-rgb), 0.28), transparent 62%),
+    radial-gradient(48% 42% at 92% 4%, rgba(var(--aurora-3-rgb), 0.16), transparent 64%),
+    radial-gradient(60% 46% at 50% 108%, rgba(var(--aurora-2-rgb), 0.14), transparent 66%);
 }
 :root[data-theme="light"] body::before {
   background:
-    radial-gradient(60% 50% at 12% -6%, rgba(123, 61, 255, 0.16), transparent 62%),
-    radial-gradient(48% 42% at 92% 4%, rgba(46, 230, 255, 0.14), transparent 64%),
-    radial-gradient(60% 46% at 50% 108%, rgba(255, 79, 216, 0.1), transparent 66%);
+    radial-gradient(60% 50% at 12% -6%, rgba(var(--aurora-1-rgb), 0.16), transparent 62%),
+    radial-gradient(48% 42% at 92% 4%, rgba(var(--aurora-3-rgb), 0.14), transparent 64%),
+    radial-gradient(60% 46% at 50% 108%, rgba(var(--aurora-2-rgb), 0.1), transparent 66%);
 }
 
 .aurora {
@@ -209,7 +219,7 @@ body::before {
   border-radius: 50%;
   pointer-events: none;
   opacity: 0;
-  background: radial-gradient(circle, rgba(155, 108, 255, 0.16), transparent 62%);
+  background: radial-gradient(circle, rgba(var(--accent-rgb), 0.16), transparent 62%);
   transition: opacity 0.4s ease;
   will-change: transform;
 }
@@ -270,7 +280,7 @@ h1, h2, h3, h4,
 }
 .section-title .icon { color: var(--accent-text); }
 .muted { color: var(--text-secondary); }
-::selection { background: rgba(155, 108, 255, 0.35); color: #fff; }
+::selection { background: rgba(var(--accent-rgb), 0.35); color: #fff; }
 
 /* ==========================================================================
    04  Top bar, logo, search
@@ -305,7 +315,7 @@ h1, h2, h3, h4,
   width: 32px;
   height: 32px;
   border-radius: 10px;
-  box-shadow: 0 6px 18px -6px rgba(155, 108, 255, 0.7);
+  box-shadow: 0 6px 18px -6px rgba(var(--accent-rgb), 0.7);
 }
 .logo-text {
   font-family: var(--font-display);
@@ -371,7 +381,7 @@ h1, h2, h3, h4,
   background-size: 180% 180%;
   color: #fff;
   border: none;
-  box-shadow: 0 12px 32px -12px rgba(155, 108, 255, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  box-shadow: 0 12px 32px -12px rgba(var(--accent-rgb), 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.28);
   animation: grad-pan 7s ease infinite;
 }
 .btn-primary::after {
@@ -385,7 +395,7 @@ h1, h2, h3, h4,
 }
 .btn-primary:hover {
   transform: translateY(-2px);
-  box-shadow: 0 18px 44px -12px rgba(155, 108, 255, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  box-shadow: 0 18px 44px -12px rgba(var(--accent-rgb), 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.3);
   filter: saturate(1.1);
 }
 .btn-primary:hover::after { transform: translateX(120%); }
@@ -490,7 +500,7 @@ h1, h2, h3, h4,
   inset: 2% 12% auto;
   height: 70%;
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(155, 108, 255, 0.35), transparent 75%);
+  background: radial-gradient(closest-side, rgba(var(--accent-rgb), 0.35), transparent 75%);
   filter: blur(60px);
   opacity: 0.7;
   pointer-events: none;
@@ -699,13 +709,13 @@ h1, h2, h3, h4,
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.45s var(--ease);
-  background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 0%), rgba(155, 108, 255, 0.16), transparent 62%);
+  background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 0%), rgba(var(--accent-rgb), 0.16), transparent 62%);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 .post-card:hover {
   transform: translateY(-7px);
   border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-  box-shadow: 0 34px 70px -30px rgba(123, 61, 255, 0.7), 0 12px 30px -18px rgba(0, 0, 0, 0.7), inset 0 1px 0 var(--glass-highlight);
+  box-shadow: 0 34px 70px -30px rgba(var(--aurora-1-rgb), 0.7), 0 12px 30px -18px rgba(0, 0, 0, 0.7), inset 0 1px 0 var(--glass-highlight);
 }
 :root[data-theme="light"] .post-card:hover {
   box-shadow: 0 34px 70px -34px rgba(100, 58, 220, 0.45), inset 0 1px 0 var(--glass-highlight);
@@ -728,8 +738,8 @@ h1, h2, h3, h4,
 }
 .prompt-preview {
   background:
-    radial-gradient(120% 120% at 0% 0%, rgba(155, 108, 255, 0.22), transparent 55%),
-    radial-gradient(120% 120% at 100% 100%, rgba(46, 230, 255, 0.14), transparent 55%),
+    radial-gradient(120% 120% at 0% 0%, rgba(var(--accent-rgb), 0.22), transparent 55%),
+    radial-gradient(120% 120% at 100% 100%, rgba(var(--aurora-3-rgb), 0.14), transparent 55%),
     var(--surface-strong);
 }
 .empty-state {
@@ -860,7 +870,7 @@ h1, h2, h3, h4,
   border-radius: 20px;
   border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
   background:
-    radial-gradient(120% 140% at 0% 0%, rgba(155, 108, 255, 0.16), transparent 55%),
+    radial-gradient(120% 140% at 0% 0%, rgba(var(--accent-rgb), 0.16), transparent 55%),
     var(--surface-strong);
   box-shadow: inset 0 1px 0 var(--glass-highlight), 0 18px 40px -26px var(--glow);
   overflow: hidden;
@@ -945,8 +955,8 @@ h1, h2, h3, h4,
   border-radius: 28px;
   border: 1px solid var(--glass-border);
   background:
-    linear-gradient(135deg, rgba(155, 108, 255, 0.22), transparent 42%),
-    linear-gradient(300deg, rgba(46, 230, 255, 0.14), transparent 46%),
+    linear-gradient(135deg, rgba(var(--accent-rgb), 0.22), transparent 42%),
+    linear-gradient(300deg, rgba(var(--aurora-3-rgb), 0.14), transparent 46%),
     var(--surface);
   backdrop-filter: blur(22px);
   box-shadow: var(--shadow-card), inset 0 1px 0 var(--glass-highlight);
@@ -959,8 +969,8 @@ h1, h2, h3, h4,
   inset: 0 0 auto;
   height: 96px;
   background:
-    radial-gradient(80% 140% at 20% 0%, rgba(155, 108, 255, 0.45), transparent 70%),
-    linear-gradient(90deg, rgba(255, 95, 210, 0.18), rgba(46, 230, 255, 0.16));
+    radial-gradient(80% 140% at 20% 0%, rgba(var(--accent-rgb), 0.45), transparent 70%),
+    linear-gradient(90deg, rgba(255, 95, 210, 0.18), rgba(var(--aurora-3-rgb), 0.16));
   border-bottom: 1px solid var(--glass-border);
   pointer-events: none;
 }
@@ -1026,7 +1036,7 @@ h1, h2, h3, h4,
   border-radius: 20px;
   border: 1px solid var(--glass-border);
   background:
-    radial-gradient(120% 140% at 0% 0%, rgba(155, 108, 255, 0.14), transparent 52%),
+    radial-gradient(120% 140% at 0% 0%, rgba(var(--accent-rgb), 0.14), transparent 52%),
     var(--surface-strong);
   box-shadow: inset 0 1px 0 var(--glass-highlight);
   transition: border-color 0.25s var(--ease), box-shadow 0.25s var(--ease);
@@ -1044,11 +1054,11 @@ h1, h2, h3, h4,
 }
 .vf-prompt-send {
   background: var(--brand-gradient);
-  box-shadow: 0 10px 26px -10px rgba(155, 108, 255, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  box-shadow: 0 10px 26px -10px rgba(var(--accent-rgb), 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.3);
   border: none;
   transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease);
 }
-.vf-prompt-send:hover { transform: translateY(-2px) scale(1.04); box-shadow: 0 16px 34px -10px rgba(155, 108, 255, 0.95); }
+.vf-prompt-send:hover { transform: translateY(-2px) scale(1.04); box-shadow: 0 16px 34px -10px rgba(var(--accent-rgb), 0.95); }
 .studio-ref {
   border-radius: 16px;
   border: 1px solid var(--glass-border);
@@ -1285,7 +1295,7 @@ select:focus {
 }
 .dock-create {
   background: var(--brand-gradient);
-  box-shadow: 0 12px 32px -10px rgba(155, 108, 255, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  box-shadow: 0 12px 32px -10px rgba(var(--accent-rgb), 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.3);
 }
 .dock-item.active .dock-glyph { color: var(--accent-text); background: var(--accent-soft); }
 .dock-menu {
@@ -1372,3 +1382,129 @@ html.has-motion [data-gsap-hidden] { visibility: hidden; }
   .auth-panel { padding: 1.5rem 1.15rem; border-radius: 24px; }
   .page-title { font-size: 1.75rem; }
 }
+
+/* ==========================================================================
+   20  Touch targets (coarse pointers) — must come after premium sizing
+   --------------------------------------------------------------------------
+   app.css sets the 44px minimum under (pointer: coarse), but the Aurora layer
+   re-declares several controls afterwards with tighter heights. Re-assert the
+   minimum here so a phone finger gets the same target as the base layer.
+   ========================================================================== */
+
+@media (pointer: coarse) {
+  .btn,
+  .stat-btn,
+  .lang-btn,
+  .icon-btn,
+  .logo,
+  .auth-brand,
+  .theme-toggle,
+  .field-toggle,
+  .field-forgot,
+  .auth-link,
+  .post-card-title,
+  .breadcrumbs a {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .theme-toggle,
+  .lang-btn,
+  .icon-btn,
+  .auth-link,
+  .field-forgot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .theme-toggle { min-width: 56px; }
+  .post-card-title { display: flex; align-items: center; }
+  .stat-btn { min-height: 44px; }
+}
+
+/* ==========================================================================
+   21  Video placeholder — never an undefined black rectangle
+   ========================================================================== */
+
+.post-card-media video,
+.detail-media video {
+  background: linear-gradient(135deg, #1a1232 0%, #101a2c 55%, #1c1026 100%);
+}
+:root[data-theme="light"] .post-card-media video,
+:root[data-theme="light"] .detail-media video {
+  background: linear-gradient(135deg, #ece6fb 0%, #e2edf9 55%, #f6e6f2 100%);
+}
+
+/* ==========================================================================
+   22  Collections
+   ========================================================================== */
+
+.collections-page { display: grid; gap: 1.5rem; }
+.collection-create-card {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  padding: 1.25rem;
+  backdrop-filter: blur(18px);
+}
+.collection-create-form { display: grid; gap: 0.85rem; }
+.collection-field { display: grid; gap: 0.35rem; font-size: 0.85rem; color: var(--text-secondary); }
+.collection-field input,
+.collection-field textarea {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-elevated);
+  color: var(--text);
+  padding: 0.65rem 0.85rem;
+  font: inherit;
+}
+.collection-field input:focus-visible,
+.collection-field textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.collection-public-check { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--text-secondary); }
+.collection-create-form .btn { justify-self: start; }
+.collections-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem; }
+.collection-card {
+  display: grid;
+  gap: 0.6rem;
+  align-content: start;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  padding: 1rem;
+  transition: border-color 0.2s var(--ease), transform 0.2s var(--ease);
+}
+.collection-card:hover { border-color: var(--border-strong); transform: translateY(-2px); }
+.collection-card-link { color: inherit; text-decoration: none; display: grid; gap: 0.3rem; }
+.collection-card-link h3 { font-family: var(--font-display); font-size: 1.05rem; }
+.collection-card-meta { display: flex; align-items: center; gap: 0.6rem; font-size: 0.78rem; color: var(--text-muted); }
+.collection-card .btn { justify-self: start; }
+.collection-card .badge {
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  padding: 0.15rem 0.55rem;
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+}
+.collection-head { display: grid; gap: 0.4rem; margin-bottom: 1.2rem; }
+.collection-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; color: var(--text-muted); font-size: 0.82rem; }
+.collection-meta .badge {
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  padding: 0.15rem 0.55rem;
+  font-size: 0.72rem;
+}
+.post-collection-menu .action-menu-item.is-active { color: var(--accent-text); border-color: var(--accent); }
+.post-collection-menu .collection-check { width: 1rem; display: inline-block; }
+.action-menu-empty { padding: 0.5rem 0.7rem; font-size: 0.82rem; margin: 0; }
+
+/* Remix lineage shown on a studio result card. */
+.generation-lineage { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; margin: 0.4rem 0 0.2rem; }
+.generation-lineage-label { font-size: 0.72rem; color: var(--text-muted); }
+.generation-lineage-chip {
+  width: 40px; height: 40px; padding: 0; overflow: hidden;
+  border-radius: 10px; border: 1px solid var(--glass-border);
+  background: var(--bg-elevated); cursor: pointer; display: grid; place-items: center;
+  color: var(--text-secondary); font-size: 0.7rem;
+}
+.generation-lineage-chip img { width: 100%; height: 100%; object-fit: cover; }
+.generation-lineage-chip:hover { border-color: var(--accent); }

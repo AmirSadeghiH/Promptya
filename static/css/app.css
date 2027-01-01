@@ -307,9 +307,12 @@
 }
 
 html {
-  scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
 }
+
+/* Smooth scrolling is opted into on intentional navigation only (e.g. the
+   studio's scrollIntoView), never on the whole document: a global smooth
+   scroll makes skip links and every programmatic scroll feel laggy. */
 
 body {
   margin: 0;
@@ -5316,9 +5319,6 @@ html[dir="rtl"] select {
    ========================================================================== */
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
   *,
   *::before,
   *::after {

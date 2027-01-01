@@ -49,6 +49,20 @@ def _read_request(request):
     return _parse_json_body(request), None
 
 
+def _remix_of(data, user):
+    """The earlier generation the user is remixing — only their own, ready work."""
+    raw_id = data.get("remix_of")
+    if isinstance(raw_id, str) and raw_id.strip().isdigit():
+        raw_id = int(raw_id.strip())
+    if not isinstance(raw_id, int):
+        return None
+    return GeneratedImage.objects.filter(
+        pk=raw_id,
+        user=user,
+        status=GeneratedImage.Status.READY,
+    ).select_related("source_post").first()
+
+
 def _source_post(data):
     """The prompt-library post this generation was remixed from, if any."""
     raw_id = data.get("source_post_id")
@@ -93,6 +107,7 @@ def api_generate(request):
             size=str(data.get("size") or "").strip() or None,
             source_post=_source_post(data),
             source_image=source_image,
+            remix_of=_remix_of(data, request.user),
             idempotency_key=idempotency_key,
             tier=tier,
         )

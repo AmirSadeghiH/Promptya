@@ -36,14 +36,14 @@
         The community post this prompt came from. It is context, not an
         input, so it sits above the composer.
       {% endcomment %}
-      <div class="studio-ref" id="studio-ref" {% if not prefill.source_post_id %}hidden{% endif %}>
+      <div class="studio-ref" id="studio-ref" {% if not prefill.source_post_id and not prefill.remix_id %}hidden{% endif %}>
         <span class="studio-ref-media" id="studio-ref-media" aria-hidden="true">
           {% if prefill.source_image %}<img src="{{ prefill.source_image }}" alt="">{% else %}¶{% endif %}
         </span>
         <span class="studio-ref-body">
           <span class="studio-ref-label" data-i18n="studio_reference">{{ i18n.studio_reference }}</span>
           <span class="studio-ref-text" id="studio-ref-text" dir="auto">
-            {% if prefill.source_post_id %}{{ prefill.source_title }}{% if prefill.source_author %} · @{{ prefill.source_author }}{% endif %}{% endif %}
+            {% if prefill.source_post_id or prefill.remix_id %}{{ prefill.source_title }}{% if prefill.source_author %} · @{{ prefill.source_author }}{% endif %}{% endif %}
           </span>
         </span>
         <button type="button" class="studio-ref-clear" id="studio-ref-clear"
@@ -295,6 +295,7 @@
     maxLength: {{ prompt_max_length }},
     prefill: {
       sourcePostId: {% if prefill.source_post_id %}{{ prefill.source_post_id }}{% else %}null{% endif %},
+      remixId: {% if prefill.remix_id %}{{ prefill.remix_id }}{% else %}null{% endif %},
       sourceTitle: "{{ prefill.source_title|escapejs }}",
       sourceAuthor: "{{ prefill.source_author|escapejs }}",
       sourceText: "{{ prefill.prompt|escapejs }}"

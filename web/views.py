@@ -11,20 +11,21 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.sitemaps.views import sitemap as django_sitemap
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
+from django.db.models import Count
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.templatetags.static import static
 from django.urls import reverse
 
 from credits.challenges import INVITE_FRIEND, challenge_state
-from imagegen.models import AIConfig, AIModel
+from imagegen.models import AIConfig, AIModel, GeneratedImage
 from imagegen.services import (
     MAX_PROMPT_LENGTH,
     credit_payload,
     prompt_library,
     recent_generations,
 )
-from interactions.models import Follow, Save
+from interactions.models import Collection, CollectionItem, Follow, Save
 from moderation.services import viewer_has_blocked
 from notifications.models import Notification
 from notifications.services import serialize_notification, unread_count
@@ -497,6 +498,18 @@ def post_detail_page(request, slug):
     related = list(post_list_queryset(viewer).filter(pk__in=list(related_ids)))
     related = [serialize_post(item, viewer=viewer) for item in related]
 
+    user_collections = []
+    if request.user.is_authenticated:
+        member_ids = set(
+            CollectionItem.objects.filter(
+                post=post, collection__user=request.user
+            ).values_list("collection_id", flat=True)
+        )
+        user_collections = [
+            {"id": c.pk, "name": c.name, "in_collection": c.pk in member_ids}
+            for c in Collection.objects.filter(user=request.user).order_by("-created_at")
+        ]
+
     category_path = _language_alternate_path("web:category", post.category.slug)
     context = {
         **_base_context(request),
@@ -516,6 +529,7 @@ def post_detail_page(request, slug):
         "post_model": post,
         "related_posts": related,
         "related_count": len(related),
+        "user_collections": user_collections,
         "seo_h1": post.title,
         **_crumbs_context(
             request,
@@ -644,24 +658,51 @@ def _studio_prefill(request):
     """
     raw_prompt = (request.GET.get("prompt") or "").strip()
     source_id = (request.GET.get("source") or "").strip()
+    viewer = _viewer(request)
+
+    remix = None
+    remix_id = (request.GET.get("remix") or "").strip()
+    if remix_id.isdigit() and request.user.is_authenticated:
+        remix = (
+            GeneratedImage.objects.filter(
+                pk=int(remix_id),
+                user=request.user,
+                status=GeneratedImage.Status.READY,
+            )
+            .select_related("source_post")
+            .first()
+        )
+
     post = None
     if source_id.isdigit():
         # No `.only()` here: `post_list_queryset` already select_relateds
         # `category`, and narrowing the field list on top of that defers a field
         # the queryset traverses, which Django rejects outright.
         post = (
-            post_list_queryset(_viewer(request))
+            post_list_queryset(viewer)
             .filter(pk=int(source_id))
             .first()
         )
+    if post is None and remix is not None and remix.source_post_id:
+        post = post_list_queryset(viewer).filter(pk=remix.source_post_id).first()
 
-    prompt = (post.prompt.strip() if post and post.prompt else "") or raw_prompt
+    prompt = (
+        (remix.prompt.strip() if remix is not None and remix.prompt else "")
+        or (post.prompt.strip() if post and post.prompt else "")
+        or raw_prompt
+    )
+    source_image = ""
+    if post and post.image:
+        source_image = post.image.url
+    elif remix is not None and remix.image:
+        source_image = remix.image.url
     return {
         "prompt": prompt,
         "source_post_id": post.pk if post else None,
-        "source_title": post.title if post else "",
+        "source_title": post.title if post else (remix.prompt[:80] if remix is not None else ""),
         "source_author": post.author.username if post else "",
-        "source_image": post.image.url if post and post.image else "",
+        "source_image": source_image,
+        "remix_id": remix.pk if remix is not None else None,
     }
 
 
@@ -834,6 +875,67 @@ def profile_edit_page(request):
         )
     )
     return render(request, "web/profile_edit.html", context)
+
+
+@noindex(seo.ROBOTS_NOINDEX_NOFOLLOW)
+def collections_page(request):
+    if not request.user.is_authenticated:
+        return redirect("login")
+
+    lang = seo.active_language(request)
+    labels = STRINGS[lang]
+    rows = list(
+        Collection.objects.filter(user=request.user).annotate(post_total=Count("items"))
+    )
+    context = {
+        **_base_context(request),
+        **_meta_context(
+            request,
+            title=labels["collections"],
+            description=labels["collections_subtitle"],
+            robots=seo.ROBOTS_NOINDEX_NOFOLLOW,
+        ),
+        "collections": rows,
+        "seo_h1": labels["collections"],
+    }
+    return render(request, "web/collections.html", context)
+
+
+def collection_detail_page(request, username, slug):
+    owner = get_object_or_404(get_user_model(), username=username)
+    collection = get_object_or_404(Collection, user=owner, slug=slug)
+    viewer = _viewer(request)
+    is_owner = bool(request.user.is_authenticated and request.user.pk == owner.pk)
+    if not collection.is_public and not is_owner:
+        raise Http404("Collection not found.")
+
+    posts = (
+        post_list_queryset(viewer)
+        .filter(collection_items__collection=collection)
+        .distinct()
+        .order_by("-created_at")
+    )
+    post_list = list(posts)
+    indexable = collection.is_public and len(post_list) > 0
+    lang = seo.active_language(request)
+    labels = STRINGS[lang]
+    context = {
+        **_base_context(request),
+        **_meta_context(
+            request,
+            title=labels["collection_by_fmt"].format(name=collection.name, username=owner.username),
+            description=collection.description or labels["collections_subtitle"],
+            robots=seo.ROBOTS_INDEX if indexable else seo.ROBOTS_NOINDEX_FOLLOW,
+        ),
+        "collection": collection,
+        "collection_owner": owner,
+        "is_owner": is_owner,
+        "posts": [serialize_post(p, viewer=viewer) for p in post_list],
+        "post_count": len(post_list),
+        "seo_h1": collection.name,
+    }
+    response = render(request, "web/collection_detail.html", context)
+    return response if indexable else mark_noindex(response)
 
 
 @noindex(seo.ROBOTS_NOINDEX_NOFOLLOW)

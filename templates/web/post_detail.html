@@ -25,7 +25,7 @@
            alt="{{ post.title }} — {{ post.author.display_name|default:post.author.username }}"
            {% seo_image_attrs post.image_width post.image_height priority="lcp" %}>
     {% elif post.video %}
-      <video src="{{ post.video }}" data-media-player playsinline preload="metadata"
+      <video src="{{ post.video }}#t=0.1" data-media-player playsinline preload="metadata"
              data-title="{{ post.title }}"></video>
     {% elif post.audio %}
       <div class="detail-audio-card">
@@ -110,6 +110,28 @@
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 21 12 16 5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
         <span data-count="save">{{ post.save_count }}</span>
       </button>
+      {% if user.is_authenticated %}
+        <details class="post-action-menu post-collection-menu">
+          <summary class="stat-btn action-trigger" aria-label="{{ i18n.collection_add }}" title="{{ i18n.collection_add }}">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21 12 16 5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/><path d="M12 7v6M9 10h6"/></svg>
+            <span data-i18n="collection_add">{{ i18n.collection_add }}</span>
+          </summary>
+          <div class="action-menu">
+            {% for c in user_collections %}
+              <button type="button" class="action-menu-item {% if c.in_collection %}is-active{% endif %}"
+                      data-collection-add data-collection-id="{{ c.id }}" data-post-id="{{ post.id }}">
+                <span class="collection-check" aria-hidden="true">{% if c.in_collection %}✓{% endif %}</span>
+                <span>{{ c.name }}</span>
+              </button>
+            {% empty %}
+              <p class="action-menu-empty muted" data-i18n="collection_add_empty">{{ i18n.collection_add_empty }}</p>
+            {% endfor %}
+            <a class="action-menu-item" href="{% url 'web:collections' %}">
+              <span data-i18n="collection_manage">{{ i18n.collection_manage }}</span>
+            </a>
+          </div>
+        </details>
+      {% endif %}
       <span class="stat-pill">{{ post.copy_count }} {{ i18n.copies }}</span>
       <span class="stat-pill">{{ post.comment_count }} {{ i18n.comments }}</span>
 
