@@ -114,12 +114,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="dns-prefetch" href="https://fonts.gstatic.com">
-  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&family=Vazirmatn:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400&display=swap">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&family=Vazirmatn:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400&display=swap"
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=Vazirmatn:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=Vazirmatn:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap"
         media="print" onload="this.media='all';this.onload=null">
-  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&family=Vazirmatn:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400&display=swap"></noscript>
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=Vazirmatn:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap"></noscript>
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   <link rel="stylesheet" href="{% static 'css/premium.css' %}">
+  <link rel="stylesheet" href="{% static 'css/redesign.css' %}?v=3">
 
   <script>
     /* Theme must be resolved before first paint — no flash of the wrong mode,
@@ -630,7 +631,7 @@
   <script src="{% static 'js/app.js' %}" defer></script>
   <script src="{% static 'js/vendor/gsap.min.js' %}" defer></script>
   <script src="{% static 'js/vendor/ScrollTrigger.min.js' %}" defer></script>
-  <script src="{% static 'js/motion.js' %}" defer></script>
+  <script src="{% static 'js/motion.js' %}?v=2" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

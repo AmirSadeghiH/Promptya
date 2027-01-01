@@ -97,7 +97,7 @@
       .from(".hero-sub", { y: 20, autoAlpha: 0, duration: 0.8 }, "-=0.65")
       .from(".hero-ctas .btn", { y: 18, autoAlpha: 0, duration: 0.7, stagger: 0.09 }, "-=0.55")
       .from(".hero-marquee", { autoAlpha: 0, duration: 0.9 }, "-=0.45")
-      .from(".hero-showcase", { y: 34, autoAlpha: 0, duration: 1 }, "-=0.7");
+      .from(".hero-spotlight", { y: 34, autoAlpha: 0, duration: 1 }, "-=0.7");
 
     /* Parallax the hero glow on scroll */
     gsap.to(".hero::before", {});
@@ -152,26 +152,28 @@
     });
   });
   if (targets.length) {
-    gsap.set(targets, { y: 26, autoAlpha: 0 });
-    ScrollTrigger.batch(targets, {
-      start: "top 88%",
-      once: true,
-      onEnter: function (batch) {
-        gsap.to(batch, {
-          y: 0,
-          autoAlpha: 1,
-          duration: 0.85,
-          ease: "power3.out",
-          stagger: 0.07,
-          overwrite: true,
-          clearProps: "transform,visibility,opacity"
+    /* Reveal with IntersectionObserver instead of scroll-triggered GSAP tweens.
+       A missed ScrollTrigger left every card at autoAlpha 0, which made the feed
+       look empty. Content is visible by default in CSS; only elements that are
+       actually observed get the hidden state, and a safety timer reveals all. */
+    if ("IntersectionObserver" in window) {
+      targets.forEach(function (el) { el.classList.add("reveal-ready"); });
+      var revealAll = function (batch) {
+        batch.forEach(function (el) { el.classList.add("is-revealed"); });
+      };
+      var io = new IntersectionObserver(function (entries) {
+        var shown = [];
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            shown.push(entry.target);
+            io.unobserve(entry.target);
+          }
         });
-      }
-    });
-    /* Anything already above the fold is shown right away if a trigger is missed. */
-    window.addEventListener("load", function () {
-      ScrollTrigger.refresh();
-    });
+        if (shown.length) revealAll(shown);
+      }, { rootMargin: "0px 0px -6% 0px", threshold: 0.01 });
+      targets.forEach(function (el) { io.observe(el); });
+      window.setTimeout(function () { revealAll(targets); }, 1600);
+    }
   }
 
   /* ---- Magnetic primary buttons ----------------------------------------- */

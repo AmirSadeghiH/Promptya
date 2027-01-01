@@ -19,7 +19,8 @@ it once it is done.
       from the values captured at upload time, which is what stops the masonry
       from reflowing as media arrives.
     {% endcomment %}
-    <article class="post-card" data-post-id="{{ post.id }}">
+    <article class="post-card {% if not post.image and not post.video %}post-card--prompt{% endif %}" data-post-id="{{ post.id }}" data-type="{{ post.post_type }}">
+      <span class="card-index" aria-hidden="true">{{ forloop.counter|stringformat:"02d" }}</span>
       <a class="post-card-media {% if post.image or post.video %}has-media{% else %}is-prompt{% endif %}"
          href="{% url 'web:post-detail' post.slug %}"
          aria-label="{{ post.title }}"{% if post.image %} data-card-skel{% endif %}>
@@ -80,9 +81,17 @@ it once it is done.
              </span>
            </div>
          {% endif %}
+         <span class="card-hover-cta" aria-hidden="true">
+           <span data-i18n="card_open">{{ i18n.card_open }}</span>
+           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+         </span>
       </a>
 
       <div class="post-card-body">
+        <div class="post-card-topline">
+          <a class="post-card-cat" href="{% url 'web:category' post.category.slug %}">{{ post.category.name }}</a>
+          <span class="post-card-type">{{ post.post_type }}</span>
+        </div>
         <a class="post-card-title" href="{% url 'web:post-detail' post.slug %}">{{ post.title }}</a>
         <div class="post-card-meta">
           <a class="creator" href="{% url 'web:profile' post.author.username %}">

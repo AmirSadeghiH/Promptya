@@ -1,5 +1,5 @@
 /* Promptya service worker — offline shell + smart caching */
-const VERSION = "promptya-v9-aurora";
+const VERSION = "promptya-v10-signal";
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const IMAGE_CACHE = `${VERSION}-images`;
@@ -11,6 +11,7 @@ const IMAGE_CACHE = `${VERSION}-images`;
 const PRECACHE_URLS = [
   "/static/css/app.css",
   "/static/css/premium.css",
+  "/static/css/redesign.css",
   "/static/js/app.js",
   "/static/js/vendor/gsap.min.js",
   "/static/js/vendor/ScrollTrigger.min.js",

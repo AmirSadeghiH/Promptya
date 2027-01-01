@@ -229,6 +229,16 @@ def home(request):
     user = request.user if request.user.is_authenticated else None
     page = get_recommended_feed(user=user, page_size=12, viewer=viewer)
     labels = seo_labels(request)
+    posts = page["results"]
+    spotlight = next(
+        (row for row in posts if row.get("image") or row.get("video")),
+        posts[0] if posts else None,
+    )
+    stats = {
+        "prompts": Post.objects.visible().count(),
+        "creators": get_user_model().objects.filter(is_active=True).count(),
+        "categories": Category.objects.count(),
+    }
     context = {
         **_base_context(request),
         **_meta_context(
@@ -237,7 +247,9 @@ def home(request):
             description=labels["home_description"],
         ),
         **_crumbs_context(request, _crumbs_home(labels)),
-        "posts": page["results"],
+        "posts": posts,
+        "spotlight": spotlight,
+        "stats": stats,
         "next_cursor": page["next_cursor"],
         "feed_tab": "foryou",
         "is_recommended": user is not None,

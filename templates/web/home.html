@@ -5,22 +5,83 @@
 {% block content %}
 {% if crumbs %}{% seo_breadcrumbs crumbs %}{% endif %}
 
-<section class="hero" aria-labelledby="hero-title">
-  <div class="hero-inner">
-    <span class="hero-badge" data-i18n="hero_eyebrow">{{ i18n.hero_eyebrow }}</span>
-    <h1 class="hero-title" id="hero-title">{{ seo_h1 }}</h1>
-    <p class="hero-sub" data-i18n="hero_sub">{{ i18n.hero_sub }}</p>
-    <div class="hero-ctas">
-      <a class="btn btn-primary btn-lg" href="{% url 'web:studio' %}">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3.5 13.9 9l5.6 1.9-5.6 2L12 18.5l-1.9-5.6L4.5 11 10.1 9z"/><path d="M18.5 3.5v3M20 5h-3"/></svg>
-        <span data-i18n="hero_cta_studio">{{ i18n.hero_cta_studio }}</span>
-      </a>
-      <a class="btn btn-outline btn-lg" href="{% url 'web:explore' %}">
-        <span data-i18n="hero_cta_explore">{{ i18n.hero_cta_explore }}</span>
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-      </a>
+<section class="hero hero-v2" aria-labelledby="hero-title">
+  <div class="hero-grid">
+    <div class="hero-copy">
+      <span class="hero-badge" data-i18n="hero_eyebrow">{{ i18n.hero_eyebrow }}</span>
+      <h1 class="hero-title" id="hero-title">{{ seo_h1 }}</h1>
+      <p class="hero-sub" data-i18n="hero_sub">{{ i18n.hero_sub }}</p>
+      <div class="hero-ctas">
+        <a class="btn btn-primary btn-lg" href="{% url 'web:studio' %}">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3.5 13.9 9l5.6 1.9-5.6 2L12 18.5l-1.9-5.6L4.5 11 10.1 9z"/><path d="M18.5 3.5v3M20 5h-3"/></svg>
+          <span data-i18n="hero_cta_studio">{{ i18n.hero_cta_studio }}</span>
+        </a>
+        <a class="btn btn-outline btn-lg" href="{% url 'web:explore' %}">
+          <span data-i18n="hero_cta_explore">{{ i18n.hero_cta_explore }}</span>
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </a>
+      </div>
+      <dl class="hero-stats">
+        <div class="hero-stat">
+          <dt data-i18n="hero_stat_prompts">{{ i18n.hero_stat_prompts }}</dt>
+          <dd>{{ stats.prompts }}</dd>
+        </div>
+        <div class="hero-stat">
+          <dt data-i18n="hero_stat_creators">{{ i18n.hero_stat_creators }}</dt>
+          <dd>{{ stats.creators }}</dd>
+        </div>
+        <div class="hero-stat">
+          <dt data-i18n="hero_stat_categories">{{ i18n.hero_stat_categories }}</dt>
+          <dd>{{ stats.categories }}</dd>
+        </div>
+      </dl>
     </div>
+
+    {% if spotlight %}
+      <aside class="hero-spotlight" aria-label="{{ i18n.hero_spotlight_label }}">
+        <div class="spotlight-top">
+          <span class="spotlight-live" aria-hidden="true"></span>
+          <span class="spotlight-label" data-i18n="hero_spotlight_label">{{ i18n.hero_spotlight_label }}</span>
+          <span class="spotlight-type">{{ spotlight.post_type }}</span>
+        </div>
+        <a class="spotlight-media" href="{% url 'web:post-detail' spotlight.slug %}" aria-label="{{ spotlight.title }}">
+          {% if spotlight.image %}
+            <img src="{% if spotlight.image_webp %}{{ spotlight.image_webp }}{% else %}{{ spotlight.image }}{% endif %}"
+                 alt="{{ spotlight.title }}" width="640" height="420" fetchpriority="high" decoding="async">
+          {% elif spotlight.video %}
+            <video src="{{ spotlight.video }}#t=0.1" muted preload="metadata" playsinline></video>
+          {% else %}
+            <span class="spotlight-quote" aria-hidden="true">“</span>
+            <span class="spotlight-prompt-big" dir="auto">{{ spotlight.prompt|default:spotlight.title|truncatechars:150 }}</span>
+          {% endif %}
+          <span class="spotlight-shine" aria-hidden="true"></span>
+        </a>
+        <div class="spotlight-body">
+          <h2 class="spotlight-title"><a href="{% url 'web:post-detail' spotlight.slug %}">{{ spotlight.title }}</a></h2>
+          {% if spotlight.image or spotlight.video %}
+            <p class="spotlight-prompt" dir="auto">{{ spotlight.prompt|default:spotlight.description|truncatechars:130 }}</p>
+          {% endif %}
+          <div class="spotlight-foot">
+            <a class="spotlight-author" href="{% url 'web:profile' spotlight.author.username %}">
+              {% include "web/partials/avatar.html" with url=spotlight.author.profile_picture name=spotlight.author.display_name cls="avatar spotlight-avatar" %}
+              <span>@{{ spotlight.author.username }}</span>
+            </a>
+            <div class="spotlight-actions">
+              <span class="spotlight-likes" title="{{ i18n.like_action }}">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 14c1.5-1.6 2-3.3 2-5a5 5 0 0 0-9.6-1.8A5 5 0 0 0 3 9c0 1.7.5 3.4 2 5l7 7z"/></svg>
+                {{ spotlight.like_count }}
+              </span>
+              <a class="spotlight-remix" href="{% url 'web:studio' %}?source={{ spotlight.id }}">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3.5 13.9 9l5.6 1.9-5.6 2L12 18.5l-1.9-5.6L4.5 11 10.1 9z"/><path d="M18.5 3.5v3M20 5h-3"/></svg>
+                <span data-i18n="hero_remix_cta">{{ i18n.hero_remix_cta }}</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </aside>
+    {% endif %}
   </div>
+
   <div class="hero-marquee" aria-hidden="true">
     <div class="hero-marquee-track">
       {% for _ in "12" %}
@@ -33,16 +94,21 @@
       {% endfor %}
     </div>
   </div>
-  <div class="hero-showcase">{% include "web/motion-graphic.html" %}</div>
 </section>
 
 {% if not user.is_authenticated %}{% include "web/partials/onboarding.html" %}{% endif %}
 
-<div class="feed-tabs">
-  <a class="tab {% if feed_tab == 'foryou' %}active{% endif %}" href="{% url 'web:home' %}" data-i18n="for_you">{{ i18n.for_you }}</a>
-  <a class="tab {% if feed_tab == 'latest' %}active{% endif %}" href="{% url 'web:feed' 'latest' %}" data-i18n="latest">{{ i18n.latest }}</a>
-  <a class="tab {% if feed_tab == 'following' %}active{% endif %}" href="{% url 'web:feed' 'following' %}" data-i18n="following">{{ i18n.following }}</a>
-  <a class="tab {% if feed_tab == 'trending' %}active{% endif %}" href="{% url 'web:feed' 'trending' %}" data-i18n="trending">{{ i18n.trending }}</a>
+<div class="feed-head">
+  <div class="feed-head-copy">
+    <span class="section-kicker" data-i18n="feed_eyebrow">{{ i18n.feed_eyebrow }}</span>
+    <h2 class="feed-heading" data-i18n="feed_heading">{{ i18n.feed_heading }}</h2>
+  </div>
+  <div class="feed-tabs">
+    <a class="tab {% if feed_tab == 'foryou' %}active{% endif %}" href="{% url 'web:home' %}" data-i18n="for_you">{{ i18n.for_you }}</a>
+    <a class="tab {% if feed_tab == 'latest' %}active{% endif %}" href="{% url 'web:feed' 'latest' %}" data-i18n="latest">{{ i18n.latest }}</a>
+    <a class="tab {% if feed_tab == 'following' %}active{% endif %}" href="{% url 'web:feed' 'following' %}" data-i18n="following">{{ i18n.following }}</a>
+    <a class="tab {% if feed_tab == 'trending' %}active{% endif %}" href="{% url 'web:feed' 'trending' %}" data-i18n="trending">{{ i18n.trending }}</a>
+  </div>
 </div>
 
 <div class="home-layout">
@@ -59,6 +125,7 @@
   {% if suggested_users %}
     <aside class="home-suggestions">
       <div class="suggest-card">
+        <span class="section-kicker" data-i18n="sidebar_live">{{ i18n.sidebar_live }}</span>
         <h2 class="suggest-title" data-i18n="suggested_for_you">{{ i18n.suggested_for_you }}</h2>
         <div class="suggest-list">
           {% for suggested in suggested_users %}
