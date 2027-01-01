@@ -13,7 +13,7 @@ class ServiceWorkerScopeTests(TestCase):
         self.assertIn("javascript", response["Content-Type"])
         self.assertEqual(response["Service-Worker-Allowed"], "/")
         self.assertIn("no-cache", response["Cache-Control"])
-        self.assertContains(response, "promptya-v11-console")
+        self.assertContains(response, "promptya-v12-polish")
 
     def test_worker_is_not_behind_a_language_prefix(self):
         self.assertEqual(reverse("service-worker"), "/sw.js")

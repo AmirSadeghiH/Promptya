@@ -40,6 +40,7 @@
 
   var activeSource = null;
   var activeRemix = null;
+  var selectedTier = "standard";
   var busy = false;
 
   function readSeed() {
@@ -134,6 +135,16 @@
     if (submitBtn) {
       syncSendState();
     }
+    updateTierUI(credits);
+  }
+
+  function updateTierUI(credits) {
+    document.querySelectorAll("[data-tier]").forEach(function (btn) {
+      btn.classList.toggle("is-active", btn.dataset.tier === selectedTier);
+    });
+    if (!submitCostEl || !credits) return;
+    var cost = selectedTier === "premium" ? (credits.premium_cost || credits.cost) : credits.cost;
+    submitCostEl.innerHTML = cost + " " + t("studio_credits_unit");
   }
 
   function noteRemaining(credits) {
@@ -409,7 +420,7 @@
      wallet must cover the price, and nothing may be in flight. */
   function syncSendState() {
     if (!submitBtn) return;
-    var canAfford = !state.credits || state.credits.can_afford;
+    var canAfford = !state.credits || (selectedTier === "premium" ? state.credits.can_afford_premium : state.credits.can_afford);
     var hasPrompt = Boolean(promptEl && promptEl.value.trim());
     submitBtn.disabled = busy || !config.canGenerate || !canAfford || !hasPrompt;
   }
@@ -605,6 +616,7 @@
       body.append("prompt", prompt);
       if (activeSource) body.append("source_post_id", activeSource);
       if (activeRemix) body.append("remix_of", activeRemix);
+      body.append("tier", selectedTier);
       body.append("source_image", file);
       init.body = body;
     } else {
@@ -613,6 +625,7 @@
         prompt: prompt,
         source_post_id: activeSource,
         remix_of: activeRemix,
+        tier: selectedTier,
       });
     }
 
@@ -758,6 +771,15 @@
       if (promptEl) promptEl.focus();
     });
   }
+
+  // Tier selector: standard (watermarked) vs premium (no watermark).
+  document.addEventListener("click", function (event) {
+    var btn = event.target.closest("[data-tier]");
+    if (!btn) return;
+    selectedTier = btn.dataset.tier === "premium" ? "premium" : "standard";
+    updateTierUI(state.credits);
+    syncSendState();
+  });
 
   /* ---------------- Attachment ---------------- */
 

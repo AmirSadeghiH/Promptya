@@ -2193,3 +2193,118 @@ input, select, textarea {
   .studio-chip-dot { animation: none; }
   .btn-use-prompt-arrow { transition: none; }
 }
+
+/* ==========================================================================
+   10  Persian / RTL polish — target audience is Farsi speakers
+   ========================================================================== */
+
+/* Vazirmatn is a real Persian typeface; make it the primary face on the
+   Farsi site instead of a Latin face with Persian fallback. */
+html[lang="fa"] {
+  --font: "Vazirmatn", "Space Grotesk", "Inter", sans-serif;
+  --font-display: "Vazirmatn", "Instrument Serif", Georgia, serif;
+}
+
+/* Persian text reads better with slightly looser line-height and justified
+   right alignment; numbers in the UI stay LTR (time, credits). */
+html[lang="fa"] body {
+  line-height: 1.75;
+}
+
+html[dir="rtl"] {
+  text-align: right;
+}
+
+/* Mirror directional icons (arrows, chevrons, send arrows) in RTL. */
+html[dir="rtl"] .vf-prompt-send-icon svg,
+html[dir="rtl"] .btn-use-prompt-arrow,
+html[dir="rtl"] .dock-option-icon svg path[d*="M12 19V5"] {
+  transform: scaleX(-1);
+}
+
+/* Keep media progress LTR (time flows left→right everywhere) — already set
+   in player.js; reinforce here for the audio card. */
+html[dir="rtl"] .pl-vp-timeline,
+html[dir="rtl"] .pl-vp-row {
+  direction: ltr;
+}
+
+/* Form fields: Persian input should be right-aligned by default. */
+html[dir="rtl"] input:not([type="email"]):not([type="url"]):not([type="password"]),
+html[dir="rtl"] textarea {
+  text-align: right;
+}
+
+/* The prompt box keeps dir=auto on its textarea; ensure the toolbar doesn't
+   flip the send button to the wrong side. */
+html[dir="rtl"] .vf-prompt-bar {
+  flex-direction: row-reverse;
+}
+html[dir="rtl"] .vf-prompt-tools {
+  flex-direction: row-reverse;
+}
+
+/* ==========================================================================
+   11  Studio tier selector
+   ========================================================================== */
+
+.vf-prompt-tier {
+  display: inline-flex;
+  gap: 0.35rem;
+  padding: 0.25rem;
+  border-radius: var(--radius-pill);
+  background: var(--subtle-fill, rgba(255, 255, 255, 0.06));
+  border: 1px solid var(--border);
+}
+
+.vf-tier-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--fs-xs, 0.78rem);
+  font-weight: 600;
+  padding: 0.35rem 0.85rem;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: background var(--dur-1, 0.15s) var(--ease, ease),
+              color var(--dur-1, 0.15s) var(--ease, ease);
+}
+
+.vf-tier-btn:hover {
+  color: var(--text);
+}
+
+.vf-tier-btn.is-active {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: var(--shadow-accent, 0 8px 20px -10px rgba(255, 91, 46, 0.6));
+}
+
+/* ==========================================================================
+   12  Custom dropdowns & menus — replace the browser default chrome
+   ========================================================================== */
+
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238b8477' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.7rem center;
+  padding-right: 2.2rem;
+  border-radius: var(--radius-sm, 10px);
+  border: 1px solid var(--border);
+  background-color: var(--bg-elevated);
+  color: var(--text);
+  min-height: 40px;
+  cursor: pointer;
+}
+
+html[dir="rtl"] select {
+  background-position: left 0.7rem center;
+  padding-right: 0.9rem;
+  padding-left: 2.2rem;
+}
+
+/* The report modal's reason select inherits the above. */
+

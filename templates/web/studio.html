@@ -119,6 +119,10 @@
 
           <div class="vf-prompt-actions">
             {% if user.is_authenticated %}
+              <div class="vf-prompt-tier" role="radiogroup" aria-label="{{ i18n.studio_tier_label }}">
+                <button type="button" class="vf-tier-btn is-active" data-tier="standard" data-i18n="studio_tier_standard">{{ i18n.studio_tier_standard }}</button>
+                <button type="button" class="vf-tier-btn" data-tier="premium" data-i18n="studio_tier_premium">{{ i18n.studio_tier_premium }}</button>
+              </div>
               <span class="vf-prompt-cost" id="studio-submit-cost">
                 {{ credits.cost }} <span data-i18n="studio_credits_unit">{{ i18n.studio_credits_unit }}</span>
               </span>

@@ -1,5 +1,5 @@
 /* Promptya service worker — offline shell + smart caching */
-const VERSION = "promptya-v11-console";
+const VERSION = "promptya-v12-polish";
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const IMAGE_CACHE = `${VERSION}-images`;
