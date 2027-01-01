@@ -1,0 +1,52 @@
+{% extends "web/base.html" %}
+{% block title %}{{ i18n.analytics }} · Promptya{% endblock %}
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+
+{% block content %}
+<div class="analytics-page">
+  <h1 class="page-title" data-i18n="analytics">{{ i18n.analytics }}</h1>
+  <p class="muted" data-i18n="analytics_subtitle">{{ i18n.analytics_subtitle }}</p>
+
+  <div class="analytics-cards">
+    <div class="analytics-card"><span class="analytics-label" data-i18n="analytics_views">{{ i18n.analytics_views }}</span><b>{{ totals.views }}</b></div>
+    <div class="analytics-card"><span class="analytics-label" data-i18n="analytics_copies">{{ i18n.analytics_copies }}</span><b>{{ totals.copies }}</b></div>
+    <div class="analytics-card"><span class="analytics-label" data-i18n="analytics_likes">{{ i18n.analytics_likes }}</span><b>{{ totals.likes }}</b></div>
+    <div class="analytics-card"><span class="analytics-label" data-i18n="analytics_saves">{{ i18n.analytics_saves }}</span><b>{{ totals.saves }}</b></div>
+    <div class="analytics-card"><span class="analytics-label" data-i18n="analytics_comments">{{ i18n.analytics_comments }}</span><b>{{ totals.comments }}</b></div>
+  </div>
+
+  {% if rows %}
+    <div class="analytics-table-wrap">
+      <table class="analytics-table">
+        <thead>
+          <tr>
+            <th data-i18n="analytics_post">{{ i18n.analytics_post }}</th>
+            <th data-i18n="analytics_views">{{ i18n.analytics_views }}</th>
+            <th data-i18n="analytics_copies">{{ i18n.analytics_copies }}</th>
+            <th data-i18n="analytics_likes">{{ i18n.analytics_likes }}</th>
+            <th data-i18n="analytics_saves">{{ i18n.analytics_saves }}</th>
+            <th data-i18n="analytics_comments">{{ i18n.analytics_comments }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              <td><a href="{% url 'web:post-detail' row.slug %}">{{ row.title }}</a></td>
+              <td>{{ row.views_total }}</td>
+              <td>{{ row.copies_total }}</td>
+              <td>{{ row.likes_total }}</td>
+              <td>{{ row.saves_total }}</td>
+              <td>{{ row.comments_total }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <p data-i18n="analytics_empty">{{ i18n.analytics_empty }}</p>
+      <a class="btn btn-primary" href="{% url 'web:create' %}" data-i18n="share_first_prompt">{{ i18n.share_first_prompt }}</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

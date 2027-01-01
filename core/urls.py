@@ -23,6 +23,7 @@ urlpatterns = [
     path('api/', include('account.urls')),
     path('api/posts/', include('posts.urls')),
     path('api/posts/', include('interactions.urls')),
+    path('api/collections/', include('interactions.collection_urls')),
     path('api/', include('imagegen.urls')),
     path('api/', include('credits.urls')),
     path('api/', include('notifications.urls')),
@@ -39,6 +40,9 @@ urlpatterns = [
     # --- Crawler plumbing: a single absolute address, never prefixed -------
     path('robots.txt', views.robots_txt, name='robots'),
     path('sitemap.xml', views.sitemap_xml, name='sitemap'),
+
+    # --- Service worker: root scope, so offline pages work ----------------
+    path('sw.js', views.service_worker, name='service-worker'),
 
     # --- Legacy unprefixed page aliases (no namespace) ----------------------
     # Listed before the i18n resolver so an unprefixed path resolves here, while

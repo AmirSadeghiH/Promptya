@@ -39,6 +39,7 @@
   var attachUrl = null;
 
   var activeSource = null;
+  var activeRemix = null;
   var busy = false;
 
   function readSeed() {
@@ -235,6 +236,35 @@
     prompt.dir = "auto";
     body.appendChild(prompt);
 
+    var chain = generation.remix_chain || [];
+    if (chain.length) {
+      var lineage = el("div", "generation-lineage");
+      lineage.appendChild(el("span", "generation-lineage-label", t("studio_remix_chain")));
+      chain.forEach(function (parent) {
+        var chip = el("button", "generation-lineage-chip");
+        chip.type = "button";
+        chip.title = parent.prompt;
+        if (parent.image) {
+          var thumb = el("img");
+          thumb.src = parent.image;
+          thumb.alt = "";
+          chip.appendChild(thumb);
+        } else {
+          chip.appendChild(el("span", "generation-lineage-index", "#" + parent.id));
+        }
+        chip.addEventListener("click", function () {
+          applyPrompt(parent.prompt, {
+            post_id: generation.source_post_id,
+            image: parent.image,
+            text: parent.prompt,
+            remixId: parent.id,
+          });
+        });
+        lineage.appendChild(chip);
+      });
+      body.appendChild(lineage);
+    }
+
     var foot = el("div", "generation-foot");
     foot.appendChild(el("time", "generation-time", generation.label || ""));
 
@@ -250,6 +280,23 @@
     reuse.textContent = t("studio_use_again");
     reuse.addEventListener("click", function () { applyPrompt(generation.prompt, null); });
     actions.appendChild(reuse);
+
+    // Remix this result: the next generation records its parent so the
+    // lineage stays readable, and the prompt is carried over.
+    if (generation.status === "ready" && generation.image) {
+      var remixBtn = el("button", "btn btn-outline btn-sm generation-remix");
+      remixBtn.type = "button";
+      remixBtn.textContent = t("studio_remix_action");
+      remixBtn.addEventListener("click", function () {
+        applyPrompt(generation.prompt, {
+          post_id: generation.source_post_id,
+          image: generation.image,
+          text: generation.prompt,
+          remixId: generation.id,
+        });
+      });
+      actions.appendChild(remixBtn);
+    }
 
     // A remix keeps its provenance: link back to the prompt it came from.
     if (generation.source_post_id) {
@@ -487,8 +534,9 @@
     autoGrow();
     updateCount();
     activeSource = source && source.post_id ? parseInt(source.post_id, 10) || null : null;
+    activeRemix = source && source.remixId ? parseInt(source.remixId, 10) || null : null;
     if (source) {
-      showReference({ image: source.image, text: text });
+      showReference({ image: source.image, text: source.remixId ? t("studio_remix_of") + " — " + text : text });
     } else {
       clearReference();
     }
@@ -556,11 +604,16 @@
       var body = new FormData();
       body.append("prompt", prompt);
       if (activeSource) body.append("source_post_id", activeSource);
+      if (activeRemix) body.append("remix_of", activeRemix);
       body.append("source_image", file);
       init.body = body;
     } else {
       init.headers["Content-Type"] = "application/json";
-      init.body = JSON.stringify({ prompt: prompt, source_post_id: activeSource });
+      init.body = JSON.stringify({
+        prompt: prompt,
+        source_post_id: activeSource,
+        remix_of: activeRemix,
+      });
     }
 
     return fetch(config.endpoint, init).then(function (response) {
@@ -616,6 +669,23 @@
     renderCanvas(null);
     showError(t("studio_provider_error"), body && body.error);
   }
+
+  /* Style presets: fill an empty composer with the sample + style suffix, or
+     extend whatever is already there. The request itself is unchanged. */
+  document.addEventListener("click", function (event) {
+    var chip = event.target.closest("[data-preset-key]");
+    if (!chip || !promptEl) return;
+    var sample = chip.dataset.presetSample || "";
+    var suffix = chip.dataset.presetSuffix || "";
+    var current = promptEl.value.trim();
+    promptEl.value = current ? current + suffix : sample + suffix;
+    document.querySelectorAll("[data-preset-key]").forEach(function (other) {
+      other.classList.toggle("is-active", other === chip);
+    });
+    autoGrow();
+    updateCount();
+    promptEl.focus();
+  });
 
   if (form && promptEl) {
     promptEl.addEventListener("input", function () {
@@ -874,8 +944,9 @@
 
   // A post's "Use prompt" action lands here with the prompt already filled in
   // and the source post remembered, so the result links back to it.
-  if (config.prefill && config.prefill.sourcePostId && promptEl) {
+  if (config.prefill && (config.prefill.sourcePostId || config.prefill.remixId) && promptEl) {
     activeSource = parseInt(config.prefill.sourcePostId, 10) || null;
+    activeRemix = parseInt(config.prefill.remixId, 10) || null;
     var label = config.prefill.sourceTitle || "";
     if (config.prefill.sourceAuthor) label += " · @" + config.prefill.sourceAuthor;
     if (refText && label) refText.textContent = label;

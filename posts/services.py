@@ -118,6 +118,7 @@ def serialize_post(post, *, viewer=None):
         "description": post.description,
         "prompt": post.prompt,
         "ai_model": post.ai_model,
+        "language": post.language,
         "image": post.image.url if post.image else None,
         # The WebP derivative and the intrinsic size, captured once at upload time
         # (posts.signals). The client-side card builder in static/js/app.js reads
@@ -305,7 +306,7 @@ def get_trending_feed(*, cursor=None, page_size=20, viewer=None):
 
 
 def search_posts(query, *, post_type=None, category_slug=None, tag_slug=None,
-                 ai_model=None, cursor=None, page_size=20, viewer=None):
+                 ai_model=None, language=None, cursor=None, page_size=20, viewer=None):
     """Search posts by title, prompt, description, tags, category, AI model, creator."""
     queryset = post_list_queryset(viewer)
     if query:
@@ -327,6 +328,8 @@ def search_posts(query, *, post_type=None, category_slug=None, tag_slug=None,
         queryset = queryset.filter(tags__slug=tag_slug)
     if ai_model:
         queryset = queryset.filter(ai_model__icontains=ai_model)
+    if language:
+        queryset = queryset.filter(language=language)
 
     return _paginate_chronological(
         queryset, cursor=cursor, page_size=page_size, viewer=viewer,

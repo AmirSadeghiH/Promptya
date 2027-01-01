@@ -7,23 +7,26 @@ here** rather than assembled in the template.  That is what makes the SEO
 surface assertable in a unit test instead of only visible in rendered HTML.
 """
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.sitemaps.views import sitemap as django_sitemap
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
+from django.db.models import Count
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.templatetags.static import static
 from django.urls import reverse
 
 from credits.challenges import INVITE_FRIEND, challenge_state
-from imagegen.models import AIConfig, AIModel
+from imagegen.models import AIConfig, AIModel, GeneratedImage
+from imagegen.presets import presets_for_model
 from imagegen.services import (
     MAX_PROMPT_LENGTH,
     credit_payload,
     prompt_library,
     recent_generations,
 )
-from interactions.models import Follow, Save
+from interactions.models import Collection, CollectionItem, Follow, Save
 from moderation.services import viewer_has_blocked
 from notifications.models import Notification
 from notifications.services import serialize_notification, unread_count
@@ -226,6 +229,16 @@ def home(request):
     user = request.user if request.user.is_authenticated else None
     page = get_recommended_feed(user=user, page_size=12, viewer=viewer)
     labels = seo_labels(request)
+    posts = page["results"]
+    spotlight = next(
+        (row for row in posts if row.get("image") or row.get("video")),
+        posts[0] if posts else None,
+    )
+    stats = {
+        "prompts": Post.objects.visible().count(),
+        "creators": get_user_model().objects.filter(is_active=True).count(),
+        "categories": Category.objects.count(),
+    }
     context = {
         **_base_context(request),
         **_meta_context(
@@ -234,7 +247,9 @@ def home(request):
             description=labels["home_description"],
         ),
         **_crumbs_context(request, _crumbs_home(labels)),
-        "posts": page["results"],
+        "posts": posts,
+        "spotlight": spotlight,
+        "stats": stats,
         "next_cursor": page["next_cursor"],
         "feed_tab": "foryou",
         "is_recommended": user is not None,
@@ -324,9 +339,17 @@ def explore_page(request):
 @noindex(seo.ROBOTS_NOINDEX_FOLLOW)
 def search_page(request):
     query = (request.GET.get("q") or "").strip()
+    content_lang = (request.GET.get("lang") or "").strip().lower()
+    if content_lang not in ("en", "fa", "other"):
+        content_lang = ""
     results = []
     if query:
-        results = search_posts(query, page_size=LISTING_PAGE_SIZE, viewer=_viewer(request))["results"]
+        results = search_posts(
+            query,
+            language=content_lang or None,
+            page_size=LISTING_PAGE_SIZE,
+            viewer=_viewer(request),
+        )["results"]
     labels = seo_labels(request)
     # Every ?q= is a thin duplicate of the search page itself, so the canonical
     # is the bare path.  The title still names the query, because a user who
@@ -342,6 +365,7 @@ def search_page(request):
             robots=seo.ROBOTS_NOINDEX_FOLLOW,
         ),
         "query": query,
+        "content_lang": content_lang,
         "results": results,
         # Already-translated UI string: "Results for “{query}”" / «…».
         "seo_h1": STRINGS[seo.active_language(request)]["results_for"].format(query=query)
@@ -483,7 +507,17 @@ def post_detail_page(request, slug):
     ).format(title=post.title, author=post.author.username)
 
     indexable = post.is_indexable
-    og_image = seo.absolute_media_url(post.seo_image.url, request) if post.seo_image else ""
+    if post.seo_image:
+        og_image = seo.absolute_media_url(post.seo_image.url, request)
+        og_image_alt = post.title
+        og_image_dims = True
+    else:
+        # Text-only posts get a generated 1200x630 card instead of the site icon.
+        og_image = seo.absolute_path(
+            reverse("web:post-card", args=[post.slug]), request
+        )
+        og_image_alt = post.title
+        og_image_dims = True
 
     # --- Contextual internal links --------------------------------------
     # Same category, then same tags, de-duplicated and excluding this post.
@@ -496,6 +530,18 @@ def post_detail_page(request, slug):
     related = list(post_list_queryset(viewer).filter(pk__in=list(related_ids)))
     related = [serialize_post(item, viewer=viewer) for item in related]
 
+    user_collections = []
+    if request.user.is_authenticated:
+        member_ids = set(
+            CollectionItem.objects.filter(
+                post=post, collection__user=request.user
+            ).values_list("collection_id", flat=True)
+        )
+        user_collections = [
+            {"id": c.pk, "name": c.name, "in_collection": c.pk in member_ids}
+            for c in Collection.objects.filter(user=request.user).order_by("-created_at")
+        ]
+
     category_path = _language_alternate_path("web:category", post.category.slug)
     context = {
         **_base_context(request),
@@ -506,15 +552,19 @@ def post_detail_page(request, slug):
             robots=seo.ROBOTS_INDEX if indexable else seo.ROBOTS_NOINDEX_FOLLOW,
             og_type="article",
             og_image=og_image,
-            og_image_alt=post.title,
-            # A user upload's aspect ratio is unknown until the file is read;
-            # asserting the icon's 512x512 would be a lie.
-            og_image_dims=not og_image,
+            og_image_alt=og_image_alt,
+            og_image_dims=og_image_dims,
+        ),
+        **(
+            {"og_image_width": 1200, "og_image_height": 630}
+            if not post.seo_image
+            else {}
         ),
         "post": data,
         "post_model": post,
         "related_posts": related,
         "related_count": len(related),
+        "user_collections": user_collections,
         "seo_h1": post.title,
         **_crumbs_context(
             request,
@@ -643,24 +693,51 @@ def _studio_prefill(request):
     """
     raw_prompt = (request.GET.get("prompt") or "").strip()
     source_id = (request.GET.get("source") or "").strip()
+    viewer = _viewer(request)
+
+    remix = None
+    remix_id = (request.GET.get("remix") or "").strip()
+    if remix_id.isdigit() and request.user.is_authenticated:
+        remix = (
+            GeneratedImage.objects.filter(
+                pk=int(remix_id),
+                user=request.user,
+                status=GeneratedImage.Status.READY,
+            )
+            .select_related("source_post")
+            .first()
+        )
+
     post = None
     if source_id.isdigit():
         # No `.only()` here: `post_list_queryset` already select_relateds
         # `category`, and narrowing the field list on top of that defers a field
         # the queryset traverses, which Django rejects outright.
         post = (
-            post_list_queryset(_viewer(request))
+            post_list_queryset(viewer)
             .filter(pk=int(source_id))
             .first()
         )
+    if post is None and remix is not None and remix.source_post_id:
+        post = post_list_queryset(viewer).filter(pk=remix.source_post_id).first()
 
-    prompt = (post.prompt.strip() if post and post.prompt else "") or raw_prompt
+    prompt = (
+        (remix.prompt.strip() if remix is not None and remix.prompt else "")
+        or (post.prompt.strip() if post and post.prompt else "")
+        or raw_prompt
+    )
+    source_image = ""
+    if post and post.image:
+        source_image = post.image.url
+    elif remix is not None and remix.image:
+        source_image = remix.image.url
     return {
         "prompt": prompt,
         "source_post_id": post.pk if post else None,
-        "source_title": post.title if post else "",
+        "source_title": post.title if post else (remix.prompt[:80] if remix is not None else ""),
         "source_author": post.author.username if post else "",
-        "source_image": post.image.url if post and post.image else "",
+        "source_image": source_image,
+        "remix_id": remix.pk if remix is not None else None,
     }
 
 
@@ -708,6 +785,7 @@ def studio_page(request):
         "invite_slug": INVITE_FRIEND,
         "referral_url": referral_url,
         "prefill": prefill,
+        "presets": presets_for_model(config.model, lang=seo.active_language(request)),
         "seo_h1": STRINGS[seo.active_language(request)]["studio"],
         "seo_note": labels["studio_h1_note"],
         **_crumbs_context(
@@ -836,6 +914,67 @@ def profile_edit_page(request):
 
 
 @noindex(seo.ROBOTS_NOINDEX_NOFOLLOW)
+def collections_page(request):
+    if not request.user.is_authenticated:
+        return redirect("login")
+
+    lang = seo.active_language(request)
+    labels = STRINGS[lang]
+    rows = list(
+        Collection.objects.filter(user=request.user).annotate(post_total=Count("items"))
+    )
+    context = {
+        **_base_context(request),
+        **_meta_context(
+            request,
+            title=labels["collections"],
+            description=labels["collections_subtitle"],
+            robots=seo.ROBOTS_NOINDEX_NOFOLLOW,
+        ),
+        "collections": rows,
+        "seo_h1": labels["collections"],
+    }
+    return render(request, "web/collections.html", context)
+
+
+def collection_detail_page(request, username, slug):
+    owner = get_object_or_404(get_user_model(), username=username)
+    collection = get_object_or_404(Collection, user=owner, slug=slug)
+    viewer = _viewer(request)
+    is_owner = bool(request.user.is_authenticated and request.user.pk == owner.pk)
+    if not collection.is_public and not is_owner:
+        raise Http404("Collection not found.")
+
+    posts = (
+        post_list_queryset(viewer)
+        .filter(collection_items__collection=collection)
+        .distinct()
+        .order_by("-created_at")
+    )
+    post_list = list(posts)
+    indexable = collection.is_public and len(post_list) > 0
+    lang = seo.active_language(request)
+    labels = STRINGS[lang]
+    context = {
+        **_base_context(request),
+        **_meta_context(
+            request,
+            title=labels["collection_by_fmt"].format(name=collection.name, username=owner.username),
+            description=collection.description or labels["collections_subtitle"],
+            robots=seo.ROBOTS_INDEX if indexable else seo.ROBOTS_NOINDEX_FOLLOW,
+        ),
+        "collection": collection,
+        "collection_owner": owner,
+        "is_owner": is_owner,
+        "posts": [serialize_post(p, viewer=viewer) for p in post_list],
+        "post_count": len(post_list),
+        "seo_h1": collection.name,
+    }
+    response = render(request, "web/collection_detail.html", context)
+    return response if indexable else mark_noindex(response)
+
+
+@noindex(seo.ROBOTS_NOINDEX_NOFOLLOW)
 def saved_page(request):
     if not request.user.is_authenticated:
         return redirect("login")
@@ -863,6 +1002,47 @@ def saved_page(request):
         "posts": [serialize_post(p, viewer=request.user) for p in ordered],
     }
     return render(request, "web/saved.html", context)
+
+
+@noindex(seo.ROBOTS_NOINDEX_NOFOLLOW)
+def analytics_page(request):
+    """Simple per-post performance view for the signed-in creator."""
+    if not request.user.is_authenticated:
+        return redirect("login")
+
+    lang = seo.active_language(request)
+    labels = STRINGS[lang]
+    rows = list(
+        Post.objects.filter(author=request.user)
+        .annotate(
+            views_total=Count("view_events", distinct=True),
+            copies_total=Count("copy_events", distinct=True),
+            likes_total=Count("likes", distinct=True),
+            saves_total=Count("saves", distinct=True),
+            comments_total=Count("comments", distinct=True),
+        )
+        .order_by("-views_total", "-created_at")[:50]
+    )
+    totals = {
+        "views": sum(row.views_total for row in rows),
+        "copies": sum(row.copies_total for row in rows),
+        "likes": sum(row.likes_total for row in rows),
+        "saves": sum(row.saves_total for row in rows),
+        "comments": sum(row.comments_total for row in rows),
+    }
+    context = {
+        **_base_context(request),
+        **_meta_context(
+            request,
+            title=labels["analytics"],
+            description=labels["analytics_subtitle"],
+            robots=seo.ROBOTS_NOINDEX_NOFOLLOW,
+        ),
+        "rows": rows,
+        "totals": totals,
+        "seo_h1": labels["analytics"],
+    }
+    return render(request, "web/analytics.html", context)
 
 
 @noindex(seo.ROBOTS_NOINDEX_NOFOLLOW)
@@ -981,6 +1161,42 @@ def robots_txt(request):
         "",
     ]
     return HttpResponse("\n".join(lines), content_type="text/plain; charset=utf-8")
+
+
+def post_card_image(request, slug):
+    """A generated 1200x630 PNG share card for a public post."""
+    from web.og_card import render_post_card
+
+    post = get_object_or_404(post_list_queryset(_viewer(request)), slug=slug)
+    payload = render_post_card(
+        post.title,
+        post.meaningful_text or post.title,
+        author=post.author.username,
+        language=post.language,
+    )
+    response = HttpResponse(payload, content_type="image/png")
+    response["Cache-Control"] = "public, max-age=86400"
+    return response
+
+
+def service_worker(request):
+    """Serve the service worker from the site root.
+
+    A worker keeps the scope of its own URL directory. Serving it from
+    ``/static/sw.js`` therefore limited it to ``/static/`` requests: the page
+    cache and the offline fallback in ``sw.js`` could never run. The root path
+    plus ``Service-Worker-Allowed: /`` (for any legacy registration) gives it
+    the whole origin. The file still has one source, ``static/sw.js``.
+    """
+    path = settings.BASE_DIR / "static" / "sw.js"
+    try:
+        body = path.read_text(encoding="utf-8")
+    except OSError:
+        raise Http404("Service worker is missing.")
+    response = HttpResponse(body, content_type="application/javascript; charset=utf-8")
+    response["Service-Worker-Allowed"] = "/"
+    response["Cache-Control"] = "no-cache"
+    return response
 
 
 def sitemap_xml(request, sitemaps=None):

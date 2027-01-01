@@ -1,0 +1,31 @@
+{% extends "web/base.html" %}
+{% block title %}{{ collection.name }} · Promptya{% endblock %}
+
+{% block content %}
+<div class="collection-head">
+  <p class="muted">
+    <a href="{% url 'web:profile' collection_owner.username %}">@{{ collection_owner.username }}</a>
+  </p>
+  <h1 class="page-title">{{ collection.name }}</h1>
+  {% if collection.description %}<p class="muted">{{ collection.description }}</p>{% endif %}
+  <p class="collection-meta">
+    <span class="badge">
+      {% if collection.is_public %}<span data-i18n="collection_public_badge">{{ i18n.collection_public_badge }}</span>{% else %}<span data-i18n="collection_private">{{ i18n.collection_private }}</span>{% endif %}
+    </span>
+    <span>{{ post_count }} <span data-i18n="collection_posts">{{ i18n.collection_posts }}</span></span>
+    {% if is_owner %}
+      <a class="btn btn-outline btn-sm" href="{% url 'web:collections' %}">
+        <span data-i18n="collection_manage">{{ i18n.collection_manage }}</span>
+      </a>
+    {% endif %}
+  </p>
+</div>
+
+{% if posts %}
+  {% with posts=posts next_cursor="" %}{% include "web/partials/post_grid.html" %}{% endwith %}
+{% else %}
+  <div class="empty-state">
+    <p data-i18n="collection_no_posts">{{ i18n.collection_no_posts }}</p>
+  </div>
+{% endif %}
+{% endblock %}

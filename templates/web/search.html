@@ -12,6 +12,12 @@ and point every result set at the bare search page instead. {% endcomment %}
 </h1>
 
 {% if query %}
+  <nav class="lang-filter" aria-label="{{ i18n.content_language }}">
+    <a class="chip {% if not content_lang %}is-active{% endif %}" href="?q={{ query|urlencode }}"><span data-i18n="language_any">{{ i18n.language_any }}</span></a>
+    <a class="chip {% if content_lang == 'en' %}is-active{% endif %}" href="?q={{ query|urlencode }}&amp;lang=en"><span data-i18n="language_en">{{ i18n.language_en }}</span></a>
+    <a class="chip {% if content_lang == 'fa' %}is-active{% endif %}" href="?q={{ query|urlencode }}&amp;lang=fa"><span data-i18n="language_fa">{{ i18n.language_fa }}</span></a>
+    <a class="chip {% if content_lang == 'other' %}is-active{% endif %}" href="?q={{ query|urlencode }}&amp;lang=other"><span data-i18n="language_other">{{ i18n.language_other }}</span></a>
+  </nav>
   {% with posts=results %}{% include "web/partials/post_grid.html" %}{% endwith %}
 {% else %}
   <div class="empty-state">

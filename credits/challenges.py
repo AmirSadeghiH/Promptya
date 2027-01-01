@@ -10,6 +10,7 @@ path at all.
 from __future__ import annotations
 
 import re
+import threading
 from datetime import timedelta
 
 from django.db import IntegrityError, models, transaction
@@ -248,6 +249,19 @@ def challenge_state(user) -> list[dict]:
     return state
 
 
+# Claims for the same user and challenge run one at a time inside this process.
+# Two simultaneous clicks must not race each other through the balance checks
+# and the completion insert. The database unique constraint remains the
+# authority across processes; this lock stops the local contention that SQLite
+# reports as "database table is locked" instead of a clean duplicate.
+_CLAIM_LOCKS = [threading.Lock() for _ in range(64)]
+
+
+def _claim_lock(user, slug):
+    key = f"{getattr(user, 'pk', user)}:{slug}"
+    return _CLAIM_LOCKS[hash(key) % len(_CLAIM_LOCKS)]
+
+
 def complete_challenge(user, slug, evidence="", *, now=None, idempotency_key=""):
     """Verify a proof and pay the reward. Returns ``(completion, transaction)``.
 
@@ -256,6 +270,13 @@ def complete_challenge(user, slug, evidence="", *, now=None, idempotency_key="")
     verification so a bad proof is recorded (and cannot be replayed), and the
     reward itself is only granted once the verifier says yes.
     """
+    with _claim_lock(user, slug):
+        return _complete_challenge(
+            user, slug, evidence=evidence, now=now, idempotency_key=idempotency_key
+        )
+
+
+def _complete_challenge(user, slug, evidence="", *, now=None, idempotency_key=""):
     now = now or timezone.now()
 
     challenge = Challenge.objects.filter(slug=slug).first()

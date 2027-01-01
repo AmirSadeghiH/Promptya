@@ -28,7 +28,11 @@
 {% endcomment %}
 <div class="studio-top">
   <section class="studio-composer" aria-labelledby="studio-composer-title">
-    <h2 class="sr-only" id="studio-composer-title" data-i18n="studio_composer">{{ i18n.studio_composer }}</h2>
+    <div class="console-head">
+      <span class="console-step" aria-hidden="true">01</span>
+      <h2 class="console-title" id="studio-composer-title" data-i18n="studio_composer">{{ i18n.studio_composer }}</h2>
+      <span class="console-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+    </div>
 
     <form id="studio-form" novalidate data-max-length="{{ prompt_max_length }}"
           data-source-post="{{ prefill.source_post_id|default:'' }}">
@@ -36,14 +40,14 @@
         The community post this prompt came from. It is context, not an
         input, so it sits above the composer.
       {% endcomment %}
-      <div class="studio-ref" id="studio-ref" {% if not prefill.source_post_id %}hidden{% endif %}>
+      <div class="studio-ref" id="studio-ref" {% if not prefill.source_post_id and not prefill.remix_id %}hidden{% endif %}>
         <span class="studio-ref-media" id="studio-ref-media" aria-hidden="true">
           {% if prefill.source_image %}<img src="{{ prefill.source_image }}" alt="">{% else %}¶{% endif %}
         </span>
         <span class="studio-ref-body">
           <span class="studio-ref-label" data-i18n="studio_reference">{{ i18n.studio_reference }}</span>
           <span class="studio-ref-text" id="studio-ref-text" dir="auto">
-            {% if prefill.source_post_id %}{{ prefill.source_title }}{% if prefill.source_author %} · @{{ prefill.source_author }}{% endif %}{% endif %}
+            {% if prefill.source_post_id or prefill.remix_id %}{{ prefill.source_title }}{% if prefill.source_author %} · @{{ prefill.source_author }}{% endif %}{% endif %}
           </span>
         </span>
         <button type="button" class="studio-ref-clear" id="studio-ref-clear"
@@ -57,8 +61,25 @@
         the right. Enter sends, Shift+Enter breaks a line — studio.js owns
         both.
       {% endcomment %}
+      {% if presets %}
+        <div class="studio-presets" role="group" aria-label="{{ i18n.studio_presets_label }}">
+          <span class="studio-presets-label" data-i18n="studio_presets_label">{{ i18n.studio_presets_label }}</span>
+          <div class="studio-presets-row">
+            {% for preset in presets %}
+              <button type="button" class="studio-preset-chip" data-preset-key="{{ preset.key }}"
+                      data-preset-sample="{{ preset.sample }}" data-preset-suffix="{{ preset.suffix }}"
+                      title="{{ preset.sample }}">{{ preset.label }}</button>
+            {% endfor %}
+          </div>
+          <span class="studio-presets-size muted">{{ i18n.studio_size_hint }}: {{ provider.size }}</span>
+        </div>
+      {% endif %}
+
       <div class="vf-prompt" id="vf-prompt">
-        <label class="sr-only" for="studio-prompt" data-i18n="studio_prompt_label">{{ i18n.studio_prompt_label }}</label>
+        <div class="vf-prompt-top">
+          <span class="vf-prompt-kicker" aria-hidden="true">¶</span>
+          <label class="vf-prompt-label" for="studio-prompt" data-i18n="studio_prompt_label">{{ i18n.studio_prompt_label }}</label>
+        </div>
         <textarea id="studio-prompt" name="prompt" rows="1" maxlength="{{ prompt_max_length }}"
                   placeholder="{{ i18n.studio_prompt_placeholder }}" dir="auto">{{ prefill.prompt }}</textarea>
 
@@ -102,17 +123,17 @@
                 {{ credits.cost }} <span data-i18n="studio_credits_unit">{{ i18n.studio_credits_unit }}</span>
               </span>
               <button type="submit" class="vf-prompt-send" id="studio-submit">
+                <span class="vf-prompt-send-text" data-i18n="studio_generate">{{ i18n.studio_generate }}</span>
                 <span class="vf-prompt-send-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                 </span>
-                <span class="sr-only" data-i18n="studio_generate">{{ i18n.studio_generate }}</span>
               </button>
             {% else %}
               <a class="vf-prompt-send vf-prompt-send-link" href="{% url 'login' %}?next={% url 'web:studio' %}">
+                <span class="vf-prompt-send-text" data-i18n="login_to_generate">{{ i18n.login_to_generate }}</span>
                 <span class="vf-prompt-send-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                 </span>
-                <span class="sr-only" data-i18n="login_to_generate">{{ i18n.login_to_generate }}</span>
               </a>
             {% endif %}
           </div>
@@ -127,7 +148,10 @@
   </section>
 
   <aside class="studio-quota studio-wallet" aria-labelledby="studio-quota-title">
-    <h2 class="studio-quota-title" id="studio-quota-title" data-i18n="studio_credits_title">{{ i18n.studio_credits_title }}</h2>
+    <div class="console-head">
+      <span class="console-step" aria-hidden="true">02</span>
+      <h2 class="studio-quota-title console-title" id="studio-quota-title" data-i18n="studio_credits_title">{{ i18n.studio_credits_title }}</h2>
+    </div>
 
     {% if user.is_authenticated %}
       <div class="wallet-balance">
@@ -159,12 +183,18 @@
   </aside>
 </div>
 
-<section class="studio-canvas" id="studio-canvas" aria-labelledby="studio-canvas-title" aria-live="polite">
-  <h2 class="sr-only" id="studio-canvas-title" data-i18n="studio_result_title">{{ i18n.studio_result_title }}</h2>
-  {% comment %}
-    JS paints this area: the empty "latent" plate, the developing sweep while a
-    request is in flight, and the finished image. One renderer, one place.
-  {% endcomment %}
+<section class="studio-stage" aria-labelledby="studio-canvas-title">
+  <div class="console-head">
+    <span class="console-step" aria-hidden="true">03</span>
+    <h2 class="console-title" id="studio-canvas-title" data-i18n="studio_result_title">{{ i18n.studio_result_title }}</h2>
+    <span class="console-bars console-bars-live" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+  </div>
+  <div class="studio-canvas" id="studio-canvas" aria-live="polite">
+    {% comment %}
+      JS paints this area: the empty "latent" plate, the developing sweep while a
+      request is in flight, and the finished image. One renderer, one place.
+    {% endcomment %}
+  </div>
 </section>
 
 {% if user.is_authenticated %}
@@ -295,6 +325,7 @@
     maxLength: {{ prompt_max_length }},
     prefill: {
       sourcePostId: {% if prefill.source_post_id %}{{ prefill.source_post_id }}{% else %}null{% endif %},
+      remixId: {% if prefill.remix_id %}{{ prefill.remix_id }}{% else %}null{% endif %},
       sourceTitle: "{{ prefill.source_title|escapejs }}",
       sourceAuthor: "{{ prefill.source_author|escapejs }}",
       sourceText: "{{ prefill.prompt|escapejs }}"

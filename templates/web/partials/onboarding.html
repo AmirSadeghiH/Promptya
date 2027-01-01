@@ -1,0 +1,24 @@
+{% comment %}
+  First-visit guide. Hidden by default and revealed by app.js only when the
+  reader has not dismissed it before (localStorage). It is a guide, not a gate:
+  every link works without the card and the card never blocks the feed.
+{% endcomment %}
+<section class="onboarding" data-onboarding hidden aria-labelledby="onboarding-title">
+  <button type="button" class="onboarding-close" data-onboarding-dismiss aria-label="{{ i18n.onboarding_dismiss }}" title="{{ i18n.onboarding_dismiss }}">×</button>
+  <h2 class="onboarding-title" id="onboarding-title" data-i18n="onboarding_title">{{ i18n.onboarding_title }}</h2>
+  <p class="muted" data-i18n="onboarding_text">{{ i18n.onboarding_text }}</p>
+  <ol class="onboarding-steps">
+    <li>
+      <span data-i18n="onboarding_step_explore">{{ i18n.onboarding_step_explore }}</span>
+      <a class="btn btn-ghost btn-sm" href="{% url 'web:explore' %}" data-i18n="onboarding_cta_explore">{{ i18n.onboarding_cta_explore }}</a>
+    </li>
+    <li>
+      <span data-i18n="onboarding_step_studio">{{ i18n.onboarding_step_studio }}</span>
+      <a class="btn btn-outline btn-sm" href="{% url 'web:studio' %}" data-i18n="onboarding_cta_studio">{{ i18n.onboarding_cta_studio }}</a>
+    </li>
+    <li>
+      <span data-i18n="onboarding_step_share">{{ i18n.onboarding_step_share }}</span>
+      <a class="btn btn-primary btn-sm" href="{% url 'web:create' %}" data-i18n="onboarding_cta_share">{{ i18n.onboarding_cta_share }}</a>
+    </li>
+  </ol>
+</section>

@@ -762,9 +762,9 @@
         media.appendChild(img);
       } else if (post.video) {
         const video = document.createElement("video");
-        video.src = post.video;
+        video.src = post.video + "#t=0.1";
         video.muted = true;
-        video.preload = "metadata";
+        video.preload = "none";
         video.playsInline = true;
         media.appendChild(video);
         media.appendChild(badge(SVG.play, t("video")));
@@ -1123,10 +1123,184 @@
     }
   });
 
+  /* ---------------- Collections ---------------- */
+  /* Add / remove a post in one of the reader's own collections, and create /
+     delete collections on the /collections/ page. Server-side ownership checks
+     are the authority; this only reflects the result. */
+  document.addEventListener("click", function (e) {
+    const addBtn = e.target.closest("[data-collection-add]");
+    if (addBtn) {
+      e.preventDefault();
+      const inCollection = addBtn.classList.contains("is-active");
+      fetch(`/api/collections/${addBtn.dataset.collectionId}/posts/${addBtn.dataset.postId}/`, {
+        method: inCollection ? "DELETE" : "POST",
+        headers: { "X-CSRFToken": CSRF },
+        credentials: "same-origin",
+      })
+        .then(settle)
+        .then((data) => {
+          addBtn.classList.toggle("is-active", Boolean(data.in_collection));
+          const check = addBtn.querySelector(".collection-check");
+          if (check) check.textContent = data.in_collection ? "\u2713" : "";
+          toast(t(data.in_collection ? "saved_to_collection" : "removed_from_collection"));
+        })
+        .catch((err) => {
+          if (err && err.status === 401) {
+            toast(t("login_to_do_that"));
+            setTimeout(() => { window.location.href = "/login/"; }, 900);
+          } else {
+            toast(t("something_wrong"));
+          }
+        });
+      return;
+    }
+
+    const delBtn = e.target.closest("[data-collection-delete]");
+    if (delBtn) {
+      e.preventDefault();
+      if (!window.confirm(t("collection_delete_confirm"))) return;
+      fetch(`/api/collections/${delBtn.dataset.collectionDelete}/delete/`, {
+        method: "DELETE",
+        headers: { "X-CSRFToken": CSRF },
+        credentials: "same-origin",
+      })
+        .then(settle)
+        .then(() => {
+          const card = delBtn.closest(".collection-card");
+          if (card) card.remove();
+          toast(t("removed_from_collection"));
+        })
+        .catch(() => toast(t("something_wrong")));
+    }
+  });
+
+  const collectionCreateForm = document.getElementById("collection-create-form");
+  if (collectionCreateForm) {
+    collectionCreateForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      const name = (collectionCreateForm.elements.name.value || "").trim();
+      if (!name) {
+        toast(t("collection_create_error"));
+        collectionCreateForm.elements.name.focus();
+        return;
+      }
+      const publicBox = collectionCreateForm.querySelector("[name=is_public]");
+      post("/api/collections/", {
+        name: name,
+        description: collectionCreateForm.elements.description.value || "",
+        is_public: publicBox ? publicBox.checked : true,
+      })
+        .then(() => window.location.reload())
+        .catch((err) => {
+          if (err && err.status === 401) {
+            window.location.href = "/login/";
+          } else {
+            toast(t("collection_create_error"));
+          }
+        });
+    });
+  }
+
+  /* ---------------- Onboarding guide (anonymous home) ---------------- */
+  var onboarding = document.querySelector("[data-onboarding]");
+  if (onboarding) {
+    var onboardKey = "promptya-onboarding-dismissed";
+    var onboardDismissed = false;
+    try {
+      onboardDismissed = localStorage.getItem(onboardKey) === "1";
+    } catch (e) {}
+    if (!onboardDismissed) onboarding.hidden = false;
+    var onboardClose = onboarding.querySelector("[data-onboarding-dismiss]");
+    if (onboardClose) {
+      onboardClose.addEventListener("click", function () {
+        onboarding.hidden = true;
+        try { localStorage.setItem(onboardKey, "1"); } catch (e) {}
+      });
+    }
+  }
+
+  /* ---------------- Live search suggestions ---------------- */
+  var searchForm = document.querySelector("form.search[data-suggest-url]");
+  var searchInput = document.getElementById("site-search");
+  var searchBox = document.getElementById("search-suggest");
+  if (searchForm && searchInput && searchBox) {
+    var suggestTimer = null;
+    var hideSuggest = function () {
+      searchBox.hidden = true;
+      searchBox.textContent = "";
+    };
+    var addGroup = function (label, items) {
+      if (!items || !items.length) return false;
+      var group = document.createElement("div");
+      group.className = "suggest-group";
+      var heading = document.createElement("span");
+      heading.className = "suggest-heading";
+      heading.textContent = label;
+      group.appendChild(heading);
+      items.forEach(function (item) {
+        var link = document.createElement("a");
+        link.className = "suggest-item";
+        link.setAttribute("role", "option");
+        link.href = item.url;
+        var main = document.createElement("span");
+        main.className = "suggest-main";
+        main.textContent = item.name || item.title || "";
+        link.appendChild(main);
+        if (item.author) {
+          var sub = document.createElement("span");
+          sub.className = "suggest-sub";
+          sub.textContent = "@" + item.author;
+          link.appendChild(sub);
+        }
+        group.appendChild(link);
+      });
+      searchBox.appendChild(group);
+      return true;
+    };
+    var renderSuggest = function (data) {
+      searchBox.textContent = "";
+      var any = false;
+      any = addGroup(t("search_suggest_posts"), data.posts) || any;
+      any = addGroup(t("search_suggest_categories"), data.categories) || any;
+      any = addGroup(t("search_suggest_tags"), data.tags) || any;
+      searchBox.hidden = !any;
+      searchForm.classList.toggle("has-suggest", any);
+    };
+    searchInput.addEventListener("input", function () {
+      var q = searchInput.value.trim();
+      window.clearTimeout(suggestTimer);
+      if (q.length < 2) {
+        hideSuggest();
+        searchForm.classList.remove("has-suggest");
+        return;
+      }
+      suggestTimer = window.setTimeout(function () {
+        fetch(searchForm.dataset.suggestUrl + "?q=" + encodeURIComponent(q), {
+          headers: { Accept: "application/json" },
+        })
+          .then(function (response) { return response.ok ? response.json() : null; })
+          .then(function (data) {
+            if (!data || searchInput.value.trim() !== q) return;
+            renderSuggest(data);
+          })
+          .catch(function () {});
+      }, 180);
+    });
+    searchInput.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") hideSuggest();
+    });
+    document.addEventListener("click", function (event) {
+      if (!searchForm.contains(event.target)) hideSuggest();
+    });
+  }
+
   /* ---------------- PWA ---------------- */
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("/static/sw.js").catch(() => {});
+      /* Registered from the site root with scope "/" so the worker can
+         intercept page navigations and serve the offline fallback. A worker
+         served from /static/ could only ever see /static/ requests. */
+      navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
     });
   }
 })();

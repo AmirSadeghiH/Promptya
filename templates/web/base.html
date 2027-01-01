@@ -81,8 +81,8 @@
   <meta property="og:image" content="{% block og_image %}{{ og_image|default:default_og_image }}{% endblock %}">
 
   <meta property="og:image:alt" content="{% block og_image_alt %}{{ og_image_alt|default:'Promptya' }}{% endblock %}">
-  {% block og_image_dims %}{% if og_image_dims %}<meta property="og:image:width" content="512">
-  <meta property="og:image:height" content="512">
+  {% block og_image_dims %}{% if og_image_dims %}<meta property="og:image:width" content="{{ og_image_width|default:512 }}">
+  <meta property="og:image:height" content="{{ og_image_height|default:512 }}">
   <meta property="og:image:type" content="image/png">{% endif %}{% endblock %}
   <meta name="twitter:card" content="{% block twitter_card %}summary_large_image{% endblock %}">
   <meta name="twitter:title" content="{% block twitter_title %}{{ seo_title|default:'Promptya — free AI prompts' }}{% endblock %}">
@@ -114,12 +114,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="dns-prefetch" href="https://fonts.gstatic.com">
-  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&family=Vazirmatn:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400&display=swap">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&family=Vazirmatn:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400&display=swap"
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=Vazirmatn:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=Vazirmatn:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap"
         media="print" onload="this.media='all';this.onload=null">
-  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&family=Vazirmatn:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400&display=swap"></noscript>
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=Vazirmatn:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap"></noscript>
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   <link rel="stylesheet" href="{% static 'css/premium.css' %}">
+  <link rel="stylesheet" href="{% static 'css/redesign.css' %}?v=4">
 
   <script>
     /* Theme must be resolved before first paint — no flash of the wrong mode,
@@ -194,12 +195,13 @@
       <span class="logo-text">Promptya</span>
     </a>
 
-    <form class="search" action="{% url 'web:search' %}" method="get" role="search">
+    <form class="search" action="{% url 'web:search' %}" method="get" role="search" data-suggest-url="/api/posts/suggest/">
       <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
       <label class="sr-only" for="site-search">{{ i18n.search_label }}</label>
       <input id="site-search" type="search" name="q" placeholder="{{ i18n.search_placeholder }}"
              value="{{ query|default:'' }}" autocomplete="off" enterkeyhint="search">
       <kbd aria-hidden="true">/</kbd>
+      <div class="search-suggest" id="search-suggest" role="listbox" aria-label="{{ i18n.search_label }}" hidden></div>
     </form>
 
     <nav class="topbar-actions" aria-label="{{ i18n.primary_nav }}">
@@ -286,6 +288,18 @@
         <span data-i18n="saved">{{ i18n.saved }}</span>
       </a>
       {% if user.is_authenticated %}
+        <a class="drawer-link {% if request.resolver_match.url_name == 'collections' or request.resolver_match.url_name == 'collection-detail' %}active{% endif %}" href="{% url 'web:collections' %}">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span data-i18n="collections">{{ i18n.collections }}</span>
+        </a>
+      {% endif %}
+      {% if user.is_authenticated %}
+        <a class="drawer-link {% if request.resolver_match.url_name == 'analytics' %}active{% endif %}" href="{% url 'web:analytics' %}">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+          <span data-i18n="analytics">{{ i18n.analytics }}</span>
+        </a>
+      {% endif %}
+      {% if user.is_authenticated %}
         <a class="drawer-link {% if request.resolver_match.url_name == 'notifications' %}active{% endif %}" href="{% url 'web:notifications' %}">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
           <span data-i18n="notifications">{{ i18n.notifications }}</span>
@@ -365,6 +379,18 @@
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 21 12 16 5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
           <span data-i18n="saved">{{ i18n.saved }}</span>
         </a>
+        {% if user.is_authenticated %}
+          <a class="sidenav-link {% if request.resolver_match.url_name == 'collections' or request.resolver_match.url_name == 'collection-detail' %}active{% endif %}" href="{% url 'web:collections' %}">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+            <span data-i18n="collections">{{ i18n.collections }}</span>
+          </a>
+        {% endif %}
+        {% if user.is_authenticated %}
+          <a class="sidenav-link {% if request.resolver_match.url_name == 'analytics' %}active{% endif %}" href="{% url 'web:analytics' %}">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+            <span data-i18n="analytics">{{ i18n.analytics }}</span>
+          </a>
+        {% endif %}
       </nav>
 
       <div class="sidebar-section">
@@ -603,9 +629,9 @@
   <script src="{% static 'js/nav.js' %}" defer></script>
   <script src="{% static 'js/player.js' %}" defer></script>
   <script src="{% static 'js/app.js' %}" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" defer></script>
-  <script src="{% static 'js/motion.js' %}" defer></script>
+  <script src="{% static 'js/vendor/gsap.min.js' %}" defer></script>
+  <script src="{% static 'js/vendor/ScrollTrigger.min.js' %}" defer></script>
+  <script src="{% static 'js/motion.js' %}?v=2" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>
