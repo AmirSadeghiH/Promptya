@@ -97,6 +97,49 @@ def feed_recommended(request):
     return JsonResponse(page)
 
 
+def suggest(request):
+    """Lightweight autocomplete for the top-bar search box."""
+    if request.method != "GET":
+        return _method_not_allowed()
+    query = (request.GET.get("q") or "").strip()[:80]
+    payload = {"query": query, "posts": [], "categories": [], "tags": []}
+    if len(query) < 2:
+        return JsonResponse(payload)
+    prefix = "/fa" if request.path.startswith("/fa/") else ""
+
+    posts = (
+        Post.objects.visible()
+        .filter(
+            Q(title__icontains=query)
+            | Q(prompt__icontains=query)
+            | Q(tags__name__icontains=query)
+            | Q(author__username__icontains=query)
+        )
+        .select_related("author")
+        .distinct()
+        .order_by("-created_at")[:5]
+    )
+    payload["posts"] = [
+        {
+            "id": post.pk,
+            "title": post.title,
+            "slug": post.slug,
+            "author": post.author.username,
+            "url": f"{prefix}/post/{post.slug}/",
+        }
+        for post in posts
+    ]
+    payload["categories"] = [
+        {"name": row["name"], "slug": row["slug"], "url": f"{prefix}/category/{row['slug']}/"}
+        for row in Category.objects.filter(name__icontains=query).values("name", "slug")[:3]
+    ]
+    payload["tags"] = [
+        {"name": row["name"], "slug": row["slug"], "url": f"{prefix}/tag/{row['slug']}/"}
+        for row in Tag.objects.filter(name__icontains=query).values("name", "slug")[:4]
+    ]
+    return JsonResponse(payload)
+
+
 def explore(request):
     if request.method != "GET":
         return _method_not_allowed()
@@ -120,6 +163,7 @@ def search(request):
             category_slug=request.GET.get("category") or None,
             tag_slug=request.GET.get("tag") or None,
             ai_model=request.GET.get("ai_model") or None,
+            language=request.GET.get("lang") or None,
             cursor=cursor,
             page_size=page_size,
             viewer=viewer,
@@ -279,11 +323,22 @@ def _clean_ai_model(raw):
     return None
 
 
+def _clean_language(raw):
+    value = str(raw or "").strip().lower()
+    return value if value in ("", "en", "fa", "other") else None
+
+
 def _validate_post_payload(data, *, partial=False):
     errors = {}
     post_type = data.get("post_type")
     title = data.get("title")
     category_id = data.get("category_id")
+
+    language = ""
+    if not partial or "language" in data:
+        language = _clean_language(data.get("language"))
+        if language is None:
+            errors["language"] = "Language must be one of: en, fa, other."
 
     ai_model = None
     if (not partial or "ai_model" in data) and (data.get("ai_model") or "").strip():
@@ -318,6 +373,8 @@ def _validate_post_payload(data, *, partial=False):
             payload["prompt"] = str(data["prompt"]).strip()
         if "ai_model" in data:
             payload["ai_model"] = ai_model if ai_model is not None else ""
+        if "language" in data:
+            payload["language"] = language
     else:
         payload = {
             "post_type": post_type,
@@ -325,6 +382,7 @@ def _validate_post_payload(data, *, partial=False):
             "description": str(data.get("description") or "").strip(),
             "prompt": str(data.get("prompt") or "").strip(),
             "ai_model": ai_model if ai_model is not None else "",
+            "language": language,
         }
     return payload, None
 

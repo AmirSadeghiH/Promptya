@@ -5,6 +5,7 @@ from posts import views
 app_name = "posts"
 
 urlpatterns = [
+    path("suggest/", views.suggest, name="post-suggest"),
     path("feed/latest/", views.feed_latest, name="feed-latest"),
     path("feed/following/", views.feed_following, name="feed-following"),
     path("feed/trending/", views.feed_trending, name="feed-trending"),

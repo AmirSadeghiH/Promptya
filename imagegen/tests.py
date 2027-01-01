@@ -12,6 +12,7 @@ import tempfile
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
@@ -385,6 +386,9 @@ class PromptLibraryTests(MediaTestCase):
 
 class StudioApiTests(MediaTestCase):
     def setUp(self):
+        # Every test reuses user pk 1, and the per-user rate limit lives in the
+        # cache: without a reset the tenth request in the class starts a 429.
+        cache.clear()
         self.user = get_user_model().objects.create_user(
             username="api-user",
             email="api-user@example.com",

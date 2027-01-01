@@ -1201,6 +1201,99 @@
     });
   }
 
+  /* ---------------- Onboarding guide (anonymous home) ---------------- */
+  var onboarding = document.querySelector("[data-onboarding]");
+  if (onboarding) {
+    var onboardKey = "promptya-onboarding-dismissed";
+    var onboardDismissed = false;
+    try {
+      onboardDismissed = localStorage.getItem(onboardKey) === "1";
+    } catch (e) {}
+    if (!onboardDismissed) onboarding.hidden = false;
+    var onboardClose = onboarding.querySelector("[data-onboarding-dismiss]");
+    if (onboardClose) {
+      onboardClose.addEventListener("click", function () {
+        onboarding.hidden = true;
+        try { localStorage.setItem(onboardKey, "1"); } catch (e) {}
+      });
+    }
+  }
+
+  /* ---------------- Live search suggestions ---------------- */
+  var searchForm = document.querySelector("form.search[data-suggest-url]");
+  var searchInput = document.getElementById("site-search");
+  var searchBox = document.getElementById("search-suggest");
+  if (searchForm && searchInput && searchBox) {
+    var suggestTimer = null;
+    var hideSuggest = function () {
+      searchBox.hidden = true;
+      searchBox.textContent = "";
+    };
+    var addGroup = function (label, items) {
+      if (!items || !items.length) return false;
+      var group = document.createElement("div");
+      group.className = "suggest-group";
+      var heading = document.createElement("span");
+      heading.className = "suggest-heading";
+      heading.textContent = label;
+      group.appendChild(heading);
+      items.forEach(function (item) {
+        var link = document.createElement("a");
+        link.className = "suggest-item";
+        link.setAttribute("role", "option");
+        link.href = item.url;
+        var main = document.createElement("span");
+        main.className = "suggest-main";
+        main.textContent = item.name || item.title || "";
+        link.appendChild(main);
+        if (item.author) {
+          var sub = document.createElement("span");
+          sub.className = "suggest-sub";
+          sub.textContent = "@" + item.author;
+          link.appendChild(sub);
+        }
+        group.appendChild(link);
+      });
+      searchBox.appendChild(group);
+      return true;
+    };
+    var renderSuggest = function (data) {
+      searchBox.textContent = "";
+      var any = false;
+      any = addGroup(t("search_suggest_posts"), data.posts) || any;
+      any = addGroup(t("search_suggest_categories"), data.categories) || any;
+      any = addGroup(t("search_suggest_tags"), data.tags) || any;
+      searchBox.hidden = !any;
+      searchForm.classList.toggle("has-suggest", any);
+    };
+    searchInput.addEventListener("input", function () {
+      var q = searchInput.value.trim();
+      window.clearTimeout(suggestTimer);
+      if (q.length < 2) {
+        hideSuggest();
+        searchForm.classList.remove("has-suggest");
+        return;
+      }
+      suggestTimer = window.setTimeout(function () {
+        fetch(searchForm.dataset.suggestUrl + "?q=" + encodeURIComponent(q), {
+          headers: { Accept: "application/json" },
+        })
+          .then(function (response) { return response.ok ? response.json() : null; })
+          .then(function (data) {
+            if (!data || searchInput.value.trim() !== q) return;
+            renderSuggest(data);
+          })
+          .catch(function () {});
+      }, 180);
+    });
+    searchInput.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") hideSuggest();
+    });
+    document.addEventListener("click", function (event) {
+      if (!searchForm.contains(event.target)) hideSuggest();
+    });
+  }
+
   /* ---------------- PWA ---------------- */
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {

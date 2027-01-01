@@ -670,6 +670,23 @@
     showError(t("studio_provider_error"), body && body.error);
   }
 
+  /* Style presets: fill an empty composer with the sample + style suffix, or
+     extend whatever is already there. The request itself is unchanged. */
+  document.addEventListener("click", function (event) {
+    var chip = event.target.closest("[data-preset-key]");
+    if (!chip || !promptEl) return;
+    var sample = chip.dataset.presetSample || "";
+    var suffix = chip.dataset.presetSuffix || "";
+    var current = promptEl.value.trim();
+    promptEl.value = current ? current + suffix : sample + suffix;
+    document.querySelectorAll("[data-preset-key]").forEach(function (other) {
+      other.classList.toggle("is-active", other === chip);
+    });
+    autoGrow();
+    updateCount();
+    promptEl.focus();
+  });
+
   if (form && promptEl) {
     promptEl.addEventListener("input", function () {
       autoGrow();

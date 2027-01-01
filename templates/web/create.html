@@ -44,6 +44,16 @@
     </select>
   </label>
 
+  <label class="field">
+    <span data-i18n="content_language">{{ i18n.content_language }} <small data-i18n="optional">{{ i18n.optional }}</small></span>
+    <select name="language" id="id_language">
+      <option value="" data-i18n="language_unspecified">{{ i18n.language_unspecified }}</option>
+      <option value="en" data-i18n="language_en">{{ i18n.language_en }}</option>
+      <option value="fa" data-i18n="language_fa">{{ i18n.language_fa }}</option>
+      <option value="other" data-i18n="language_other">{{ i18n.language_other }}</option>
+    </select>
+  </label>
+
   <!-- Text content preview: the prompt itself is the media for a text post,
        so it renders inside the same frame style used for image/video/audio. -->
   <div class="field" id="prompt-preview-field" hidden>

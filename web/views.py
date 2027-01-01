@@ -19,6 +19,7 @@ from django.urls import reverse
 
 from credits.challenges import INVITE_FRIEND, challenge_state
 from imagegen.models import AIConfig, AIModel, GeneratedImage
+from imagegen.presets import presets_for_model
 from imagegen.services import (
     MAX_PROMPT_LENGTH,
     credit_payload,
@@ -326,9 +327,17 @@ def explore_page(request):
 @noindex(seo.ROBOTS_NOINDEX_FOLLOW)
 def search_page(request):
     query = (request.GET.get("q") or "").strip()
+    content_lang = (request.GET.get("lang") or "").strip().lower()
+    if content_lang not in ("en", "fa", "other"):
+        content_lang = ""
     results = []
     if query:
-        results = search_posts(query, page_size=LISTING_PAGE_SIZE, viewer=_viewer(request))["results"]
+        results = search_posts(
+            query,
+            language=content_lang or None,
+            page_size=LISTING_PAGE_SIZE,
+            viewer=_viewer(request),
+        )["results"]
     labels = seo_labels(request)
     # Every ?q= is a thin duplicate of the search page itself, so the canonical
     # is the bare path.  The title still names the query, because a user who
@@ -344,6 +353,7 @@ def search_page(request):
             robots=seo.ROBOTS_NOINDEX_FOLLOW,
         ),
         "query": query,
+        "content_lang": content_lang,
         "results": results,
         # Already-translated UI string: "Results for “{query}”" / «…».
         "seo_h1": STRINGS[seo.active_language(request)]["results_for"].format(query=query)
@@ -485,7 +495,17 @@ def post_detail_page(request, slug):
     ).format(title=post.title, author=post.author.username)
 
     indexable = post.is_indexable
-    og_image = seo.absolute_media_url(post.seo_image.url, request) if post.seo_image else ""
+    if post.seo_image:
+        og_image = seo.absolute_media_url(post.seo_image.url, request)
+        og_image_alt = post.title
+        og_image_dims = True
+    else:
+        # Text-only posts get a generated 1200x630 card instead of the site icon.
+        og_image = seo.absolute_path(
+            reverse("web:post-card", args=[post.slug]), request
+        )
+        og_image_alt = post.title
+        og_image_dims = True
 
     # --- Contextual internal links --------------------------------------
     # Same category, then same tags, de-duplicated and excluding this post.
@@ -520,10 +540,13 @@ def post_detail_page(request, slug):
             robots=seo.ROBOTS_INDEX if indexable else seo.ROBOTS_NOINDEX_FOLLOW,
             og_type="article",
             og_image=og_image,
-            og_image_alt=post.title,
-            # A user upload's aspect ratio is unknown until the file is read;
-            # asserting the icon's 512x512 would be a lie.
-            og_image_dims=not og_image,
+            og_image_alt=og_image_alt,
+            og_image_dims=og_image_dims,
+        ),
+        **(
+            {"og_image_width": 1200, "og_image_height": 630}
+            if not post.seo_image
+            else {}
         ),
         "post": data,
         "post_model": post,
@@ -750,6 +773,7 @@ def studio_page(request):
         "invite_slug": INVITE_FRIEND,
         "referral_url": referral_url,
         "prefill": prefill,
+        "presets": presets_for_model(config.model, lang=seo.active_language(request)),
         "seo_h1": STRINGS[seo.active_language(request)]["studio"],
         "seo_note": labels["studio_h1_note"],
         **_crumbs_context(
@@ -969,6 +993,47 @@ def saved_page(request):
 
 
 @noindex(seo.ROBOTS_NOINDEX_NOFOLLOW)
+def analytics_page(request):
+    """Simple per-post performance view for the signed-in creator."""
+    if not request.user.is_authenticated:
+        return redirect("login")
+
+    lang = seo.active_language(request)
+    labels = STRINGS[lang]
+    rows = list(
+        Post.objects.filter(author=request.user)
+        .annotate(
+            views_total=Count("view_events", distinct=True),
+            copies_total=Count("copy_events", distinct=True),
+            likes_total=Count("likes", distinct=True),
+            saves_total=Count("saves", distinct=True),
+            comments_total=Count("comments", distinct=True),
+        )
+        .order_by("-views_total", "-created_at")[:50]
+    )
+    totals = {
+        "views": sum(row.views_total for row in rows),
+        "copies": sum(row.copies_total for row in rows),
+        "likes": sum(row.likes_total for row in rows),
+        "saves": sum(row.saves_total for row in rows),
+        "comments": sum(row.comments_total for row in rows),
+    }
+    context = {
+        **_base_context(request),
+        **_meta_context(
+            request,
+            title=labels["analytics"],
+            description=labels["analytics_subtitle"],
+            robots=seo.ROBOTS_NOINDEX_NOFOLLOW,
+        ),
+        "rows": rows,
+        "totals": totals,
+        "seo_h1": labels["analytics"],
+    }
+    return render(request, "web/analytics.html", context)
+
+
+@noindex(seo.ROBOTS_NOINDEX_NOFOLLOW)
 def notifications_page(request):
     if not request.user.is_authenticated:
         return redirect("login")
@@ -1084,6 +1149,22 @@ def robots_txt(request):
         "",
     ]
     return HttpResponse("\n".join(lines), content_type="text/plain; charset=utf-8")
+
+
+def post_card_image(request, slug):
+    """A generated 1200x630 PNG share card for a public post."""
+    from web.og_card import render_post_card
+
+    post = get_object_or_404(post_list_queryset(_viewer(request)), slug=slug)
+    payload = render_post_card(
+        post.title,
+        post.meaningful_text or post.title,
+        author=post.author.username,
+        language=post.language,
+    )
+    response = HttpResponse(payload, content_type="image/png")
+    response["Cache-Control"] = "public, max-age=86400"
+    return response
 
 
 def service_worker(request):

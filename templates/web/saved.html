@@ -4,5 +4,12 @@
 
 {% block content %}
 <h1 class="page-title" data-i18n="saved">{{ i18n.saved }}</h1>
-{% with posts=posts %}{% include "web/partials/post_grid.html" %}{% endwith %}
+{% if posts %}
+  {% with posts=posts %}{% include "web/partials/post_grid.html" %}{% endwith %}
+{% else %}
+  <div class="empty-state">
+    <p data-i18n="saved_empty">{{ i18n.saved_empty }}</p>
+    <a class="btn btn-primary" href="{% url 'web:explore' %}" data-i18n="onboarding_cta_explore">{{ i18n.onboarding_cta_explore }}</a>
+  </div>
+{% endif %}
 {% endblock %}

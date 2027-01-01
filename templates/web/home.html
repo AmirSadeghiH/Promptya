@@ -36,6 +36,8 @@
   <div class="hero-showcase">{% include "web/motion-graphic.html" %}</div>
 </section>
 
+{% if not user.is_authenticated %}{% include "web/partials/onboarding.html" %}{% endif %}
+
 <div class="feed-tabs">
   <a class="tab {% if feed_tab == 'foryou' %}active{% endif %}" href="{% url 'web:home' %}" data-i18n="for_you">{{ i18n.for_you }}</a>
   <a class="tab {% if feed_tab == 'latest' %}active{% endif %}" href="{% url 'web:feed' 'latest' %}" data-i18n="latest">{{ i18n.latest }}</a>

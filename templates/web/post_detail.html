@@ -90,6 +90,11 @@
         {{ i18n.model }} <strong dir="auto">{{ post.ai_model }}</strong>
       </p>
     {% endif %}
+    {% if post.language %}
+      <p class="meta-line">
+        <span class="chip">{% if post.language == "fa" %}{{ i18n.language_fa }}{% elif post.language == "en" %}{{ i18n.language_en }}{% else %}{{ i18n.language_other }}{% endif %}</span>
+      </p>
+    {% endif %}
     <p class="meta-line">
       <a class="chip" href="{% url 'web:category' post.category.slug %}">{{ post.category.name }}</a>
       {% comment %}

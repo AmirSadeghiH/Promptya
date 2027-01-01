@@ -198,6 +198,14 @@ class Post(models.Model):
         default="",
     )
 
+    # The language of the post's own words (not the site chrome). Empty means
+    # "not stated"; the search filter only narrows when a value is chosen.
+    language = models.CharField(
+        max_length=10,
+        blank=True,
+        default="",
+    )
+
     is_hidden = models.BooleanField(
         default=False,
         help_text="Hidden by moderation. Hidden posts are not visible in public feeds.",

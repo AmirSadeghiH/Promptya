@@ -57,6 +57,20 @@
         the right. Enter sends, Shift+Enter breaks a line — studio.js owns
         both.
       {% endcomment %}
+      {% if presets %}
+        <div class="studio-presets" role="group" aria-label="{{ i18n.studio_presets_label }}">
+          <span class="studio-presets-label" data-i18n="studio_presets_label">{{ i18n.studio_presets_label }}</span>
+          <div class="studio-presets-row">
+            {% for preset in presets %}
+              <button type="button" class="studio-preset-chip" data-preset-key="{{ preset.key }}"
+                      data-preset-sample="{{ preset.sample }}" data-preset-suffix="{{ preset.suffix }}"
+                      title="{{ preset.sample }}">{{ preset.label }}</button>
+            {% endfor %}
+          </div>
+          <span class="studio-presets-size muted">{{ i18n.studio_size_hint }}: {{ provider.size }}</span>
+        </div>
+      {% endif %}
+
       <div class="vf-prompt" id="vf-prompt">
         <label class="sr-only" for="studio-prompt" data-i18n="studio_prompt_label">{{ i18n.studio_prompt_label }}</label>
         <textarea id="studio-prompt" name="prompt" rows="1" maxlength="{{ prompt_max_length }}"
