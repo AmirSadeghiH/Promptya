@@ -1,5 +1,5 @@
 /* Promptya service worker — offline shell + smart caching */
-const VERSION = "promptya-v7-vibefarsi";
+const VERSION = "promptya-v8-aurora";
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const IMAGE_CACHE = `${VERSION}-images`;
@@ -10,7 +10,9 @@ const IMAGE_CACHE = `${VERSION}-images`;
    from the active language prefix. */
 const PRECACHE_URLS = [
   "/static/css/app.css",
+  "/static/css/premium.css",
   "/static/js/app.js",
+  "/static/js/motion.js",
   "/static/js/i18n.js",
   "/static/js/theme.js",
   "/static/js/nav.js",
